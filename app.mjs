@@ -7,7 +7,7 @@ Object.keys(cities).forEach(x=>{const o=el('option');o.value=x;$('#zones').appen
 for(const x of Intl.supportedValuesOf?.('timeZone')||[]){const o=el('option');o.value=x;$('#zones').append(o)}
 const place=s=>{s=s.trim();const k=Object.keys(cities).find(k=>k.toLowerCase()===s.toLowerCase());if(k)return {name:k,z:cities[k]};if(s&&validZone(s))return {name:s.split('/').pop().replaceAll('_',' '),z:s};throw Error('Choose a city or enter a time zone such as Europe/Berlin.')};
 let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
-const base={home:{name:'Brisbane',z:'Australia/Brisbane'},demo:true,trips:[],events:[],clientId:'',cache:{},calendars:[],selected:[],writePreferred:false,writeTarget:"",pendingWrite:null};
+const base={demo:true,events:[],clientId:'',cache:{},calendars:[],selected:[],writePreferred:false,writeTarget:"",pendingWrite:null};
 const state={...base,...saved};
 // Google OAuth client IDs identify a browser app; they are not client secrets.
 state.clientId ||= '688501810382-rfjlp3nu1tgpqflo2usequiblsfoojj0.apps.googleusercontent.com';
@@ -26,13 +26,12 @@ density.onchange=()=>{
 const dates=()=>$('#calendarView').value==='day'?[focus]:Array.from({length:7},(_,i)=>add(monday,i));
 const persist=()=>{try{localStorage.setItem(key,JSON.stringify(state));return true}catch{syncMessage='Device storage is full or disabled; new changes won’t survive a reload.';return false}};
 const example=()=>{const start=week(now()),wed=add(start,2),thu=add(start,3);
-return {trip:{from:wed,to:add(start,6),name:'Lima',z:'America/Lima'},events:[
+return {events:[
  {id:'ex1',date:add(start,0),a:570,b:630,title:'Team planning',source:'Demo'},
  {id:'ex2',date:wed,a:600,b:660,title:'Client meeting',source:'Demo'},
  {id:'ex3',date:wed,a:780,b:840,title:'Project call',source:'Demo'},
  {id:'ex4',date:thu,a:540,b:600,title:'Coffee with partner',source:'Demo'}
 ]}};
-function where(d){return [...state.trips].reverse().find(x=>x.from<=d&&d<=x.to)||(state.demo&&((x)=>x.from<=d&&d<=x.to?x:null)(example().trip))||state.home}
 const dateFmt=new Intl.DateTimeFormat('en-AU',{day:'numeric',month:'short',timeZone:'UTC'});
 const dayFmt=new Intl.DateTimeFormat('en-AU',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
 const format=(d,f=dateFmt)=>f.format(new Date(d+'T12:00Z'));
@@ -67,7 +66,7 @@ function render(){
   head.append(el('span','weekday',format(d,weekday)),dateButton);
   headings.append(head);allDay.append(band);grid.append(column);
   let entries;
-  try{entries=rows.map(e=>view(e,d,e.date||e.z||e.offsetMinutes!=null?'UTC':where(d).z)).filter(Boolean).sort((a,b)=>a.a-b.a||b.b-a.b)}
+  try{entries=rows.map(e=>view(e,d,'UTC')).filter(Boolean).sort((a,b)=>a.a-b.a||b.b-a.b)}
   catch{column.append(el('p','sub','This date has no usable local clock.'));continue}
   column.onclick=event=>{
     if(event.target!==column)return;
