@@ -65,7 +65,7 @@ function render(){
  const dayView=ds.length===1;
  list.classList.toggle('single-day',dayView);
  for(const [id,label] of [['prev','Previous'],['next','Next']])$('#'+id).setAttribute('aria-label',label+(dayView?' day':' week'));
- const narrow=narrowMq.matches, sameMonth=ds[0].slice(0,7)===ds[6].slice(0,7);
+ const narrow=narrowMq.matches, sameMonth=!dayView&&ds[0].slice(0,7)===ds[6].slice(0,7);
  $('#range').textContent=narrow?(dayView?format(focus,dayFmt):(sameMonth?Number(ds[0].slice(8))+'–'+format(ds[6]):format(ds[0])+'–'+format(ds[6]))):dayView?format(focus,dayFmt)+' '+focus.slice(0,4):format(ds[0])+' – '+format(ds[6])+' '+ds[6].slice(0,4);
  if(state.demo){banner.append('Sample week. Your own calendar data isn’t shown yet.');banner.append(button('Start with a blank calendar',()=>{state.demo=false;persist();render()}))}
  else if(!cached){banner.append(syncing?'Loading Google events for this week…':'Only events saved here are shown. Google Calendar isn’t loaded for this week.');if(!syncing)banner.append(button('Google Calendar',openSync))}
@@ -122,8 +122,16 @@ function render(){
  list.append(pinned);
  list.append(grid);
  if(!list.dataset.initialised){list.scrollTop=8*clock.firstElementChild.offsetHeight;list.dataset.initialised='true'}else{list.scrollTop=scrollTop;list.scrollLeft=scrollLeft}
- renderMini(ds);showSync()
+ renderMini(ds);showSync();fitHeader()
 }
+// On a phone the header must fit on one row. A larger phone font setting enlarges the text,
+// so shrink the header text step by step until nothing is cut off.
+function fitHeader(){
+ const top=$('.top');top.style.setProperty('--hs','1');
+ if(!narrowMq.matches)return;
+ for(let s=1;top.scrollWidth>top.clientWidth+1&&s>0.55;){s=Math.round((s-0.05)*100)/100;top.style.setProperty('--hs',String(s))}
+}
+window.addEventListener('resize',()=>fitHeader());
 function setFocus(d){if(!d)return;focus=d;miniMonth=d.slice(0,7);const w=week(d),changed=w!==monday;monday=w;render();if(changed&&isAuth())syncWeek()}
 const err=(form,msg)=>{form.querySelector('[data-error]').textContent=msg};
 document.querySelectorAll('dialog .close').forEach(x=>x.onclick=()=>x.closest('dialog').close());
