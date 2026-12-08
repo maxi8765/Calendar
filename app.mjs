@@ -217,6 +217,7 @@ async function getAll(path,q={},auth=token){
  do{if(++count>40)throw Error('Too many calendar pages. Select fewer calendars or try a different week.');
  const u=new URL('https://www.googleapis.com/calendar/v3/'+path);Object.entries({...q,...(page?{pageToken:page}:{})}).forEach(([k,v])=>u.searchParams.set(k,v));
  const r=await fetch(u,{headers:{Authorization:'Bearer '+auth},cache:'no-store',referrerPolicy:'no-referrer'});
+ if(r.status===401&&auth===token){token='';expires=0}
  if(!r.ok)throw await calendarError(r, path==='users/me/calendarList'?'Load calendar list':'Load events', r.status===401?'Reconnect to Google.':'');
  const json=await r.json();out.push(...(json.items||[]));page=json.nextPageToken;
  }while(page);
@@ -256,7 +257,7 @@ async function syncWeek(){
   state.cache[keep]={checked:Date.now(),events:[...unique.values()]};
   for(const k of Object.keys(state.cache).sort((a,b)=>state.cache[b].checked-state.cache[a].checked).slice(16))delete state.cache[k];
   syncMessage='';persist()
- }catch(e){if(epoch!==syncEpoch)return;if(e.message.startsWith('Google session expired'))token='';syncMessage=e.message+' Existing week snapshots were kept.'}
+ }catch(e){if(epoch!==syncEpoch)return;syncMessage=e.message+' Existing week snapshots were kept.'}
  finally{if(epoch===syncEpoch){syncing=false;render();if(monday!==keep&&isAuth())syncWeek()}}
 }
 function clearGoogle(){syncEpoch++;syncing=false;token='';expires=0;writeGranted=false;state.writePreferred=false;state.writeTarget='';state.cache={};state.calendars=[];state.selected=[];syncMessage='Google snapshots cleared from this device. Google Calendar was not changed.';persist();render()}
