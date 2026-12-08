@@ -138,7 +138,8 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 /* Swipe between days and weeks; on a phone the whole week fits the screen */
 .days { touch-action: pan-y; overflow-x: hidden; }
 @media (max-width: 700px) {
-  .days { --columns: 36px repeat(7, minmax(0, 1fr)); }
+  .days:not(.single-day) { --columns: 36px repeat(7, minmax(0, 1fr)); }
+  .days.single-day { --columns: 44px minmax(0, 1fr); }
   .week-head, .all-day, .time-grid, .pinned-days { min-width: 0; }
   .days:not(.single-day) .date-number { width: 32px; height: 32px; min-width: 32px; min-height: 32px; font-size: 17px; }
   .days:not(.single-day) .weekday { font-size: 10px; letter-spacing: 0; }
