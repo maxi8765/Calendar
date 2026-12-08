@@ -12,7 +12,7 @@ const state={...base,...saved};
 // Google OAuth client IDs identify a browser app; they are not client secrets.
 state.clientId ||= '688501810382-rfjlp3nu1tgpqflo2usequiblsfoojj0.apps.googleusercontent.com';
 const now=()=>parts(Date.now(),Intl.DateTimeFormat().resolvedOptions().timeZone).date;
-let focus=now(), monday=week(focus), token='', expires=0, writeGranted=false, writing=false, pendingWrite=state.pendingWrite, syncing=false, syncEpoch=0, gis, installPrompt, syncMessage='';
+let focus=now(), monday=week(focus), miniMonth=focus.slice(0,7), token='', expires=0, writeGranted=false, writing=false, pendingWrite=state.pendingWrite, syncing=false, syncEpoch=0, gis, installPrompt, syncMessage='';
 const density=$('#density');
 density.value=state.density==='standard'?'standard':'compact';
 document.documentElement.dataset.density=density.value;
@@ -36,6 +36,25 @@ const dateFmt=new Intl.DateTimeFormat('en-AU',{day:'numeric',month:'short',timeZ
 const dayFmt=new Intl.DateTimeFormat('en-AU',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
 const format=(d,f=dateFmt)=>f.format(new Date(d+'T12:00Z'));
 const span=(a,b)=>hm(a)+'–'+hm(b);
+const deviceZone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone;
+const nowMinutes=()=>min(parts(Date.now(),deviceZone()).time);
+const monthFmt=new Intl.DateTimeFormat('en-AU',{month:'long',year:'numeric',timeZone:'UTC'});
+function iconButton(src,label,cb){const b=button('',cb,'mini-nav');b.setAttribute('aria-label',label);const i=el('img','control-icon');i.src=src;i.alt='';b.append(i);return b}
+function renderMini(shown){
+ const box=$('#mini'),first=miniMonth+'-01';box.replaceChildren();
+ const head=el('div','mini-head');
+ head.append(el('span','mini-title',monthFmt.format(new Date(first+'T12:00Z'))),
+  iconButton('./assets/calendar/icons/chevron-back.svg','Previous month',()=>{miniMonth=add(first,-1).slice(0,7);renderMini(shown)}),
+  iconButton('./assets/calendar/icons/chevron-forward.svg','Next month',()=>{miniMonth=add(first,31).slice(0,7);renderMini(shown)}));
+ const grid=el('div','mini-grid');
+ for(const x of ['M','T','W','T','F','S','S'])grid.append(el('span','mini-wd',x));
+ const start=week(first);
+ for(let i=0;i<42;i++){const d=add(start,i);
+  const b=button(String(Number(d.slice(-2))),()=>setFocus(d),'mini-day'+(d.slice(0,7)!==miniMonth?' out':'')+(shown.includes(d)?' sel':''));
+  b.setAttribute('aria-label',format(d,dayFmt));if(d===now())b.setAttribute('aria-current','date');grid.append(b)}
+ box.append(head,grid);
+}
+setInterval(()=>{const l=document.querySelector('.now-line');if(l)l.style.top=(100*nowMinutes()/1440)+'%'},60000);
 const isAuth=()=>!!token&&Date.now()<expires;
 const cache=()=>state.cache[monday];
 function render(){
@@ -65,6 +84,7 @@ function render(){
   if(d===now())dateButton.setAttribute('aria-current','date');
   head.append(el('span','weekday',format(d,weekday)),dateButton);
   headings.append(head);allDay.append(band);grid.append(column);
+  if(d===now()){head.classList.add('today');const line=el('div','now-line');line.style.top=(100*nowMinutes()/1440)+'%';column.append(line)}
   let entries;
   try{entries=rows.map(e=>view(e,d,'UTC')).filter(Boolean).sort((a,b)=>a.a-b.a||b.b-a.b)}
   catch{column.append(el('p','sub','This date has no usable local clock.'));continue}
@@ -104,9 +124,9 @@ function render(){
  list.append(pinned);
  list.append(grid);
  if(!list.dataset.initialised){list.scrollTop=8*clock.firstElementChild.offsetHeight;list.dataset.initialised='true'}else{list.scrollTop=scrollTop;list.scrollLeft=scrollLeft}
- showSync()
+ renderMini(ds);showSync()
 }
-function setFocus(d){if(!d)return;focus=d;const w=week(d),changed=w!==monday;monday=w;render();if(changed&&isAuth())syncWeek()}
+function setFocus(d){if(!d)return;focus=d;miniMonth=d.slice(0,7);const w=week(d),changed=w!==monday;monday=w;render();if(changed&&isAuth())syncWeek()}
 const err=(form,msg)=>{form.querySelector('[data-error]').textContent=msg};
 document.querySelectorAll('dialog .close').forEach(x=>x.onclick=()=>x.closest('dialog').close());
 const periodLength=()=>$('#calendarView').value==='day'?1:7;
