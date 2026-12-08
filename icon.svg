@@ -1,12 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
-  <rect width="192" height="192" rx="24" fill="#1a73e8"/>
-  <rect x="32" y="56" width="128" height="104" rx="8" fill="white"/>
-  <rect x="32" y="56" width="128" height="36" rx="8" fill="#1a56db"/>
-  <rect x="64" y="32" width="12" height="36" rx="6" fill="white"/>
-  <rect x="116" y="32" width="12" height="36" rx="6" fill="white"/>
-  <rect x="48" y="112" width="20" height="20" rx="4" fill="#e8f0fe"/>
-  <rect x="86" y="112" width="20" height="20" rx="4" fill="#e8f0fe"/>
-  <rect x="124" y="112" width="20" height="20" rx="4" fill="#e8f0fe"/>
-  <rect x="48" y="140" width="20" height="20" rx="4" fill="#e8f0fe"/>
-  <rect x="86" y="140" width="20" height="20" rx="4" fill="#e8f0fe"/>
+<svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="180" height="180" rx="36" fill="#222222"/>
+  <!-- Fist body -->
+  <path d="M62 130 L62 88 Q62 82 68 82 L72 82 L72 74 Q72 68 78 68 L82 68 L82 62 Q82 56 88 56 L92 56 L92 52 Q92 46 98 46 L104 46 Q110 46 110 52 L110 60 L114 60 Q120 60 120 66 L120 74 L122 74 Q128 74 128 80 L128 92 Q128 104 118 110 L118 130 Q118 136 112 136 L68 136 Q62 136 62 130 Z" fill="white"/>
+  <!-- Pencil -->
+  <rect x="100" y="28" width="10" height="52" rx="2" transform="rotate(35 105 54)" fill="white"/>
+  <polygon points="100,22 108,22 104,14" transform="rotate(35 104 18)" fill="white"/>
+  <rect x="100" y="22" width="10" height="6" rx="1" transform="rotate(35 105 25)" fill="#aaaaaa"/>
 </svg>

@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {at,view,parts,gaps,week,googleEvent} from './core.mjs';
+test('A fixed meeting moves with a day’s city, a floating meeting does not',()=>{
+ const d='2026-12-08', start=at(d,'10:00','America/Lima'), end=at(d,'11:00','America/Lima');
+ assert.equal(new Date(start).toISOString(),'2026-12-08T15:00:00.000Z');
+ assert.equal(view({start,end},d,'America/Lima').a,600);
+ assert.equal(view({start,end},'2026-12-09','Australia/Brisbane').a,60);
+ assert.equal(view({date:d,a:600,b:660},d,'Australia/Brisbane').a,600);
+});
+test('Transport interval is projected across the date line',()=>{
+ const start=Date.parse('2026-12-03T12:30:00+11:00'),end=Date.parse('2026-12-03T11:20:00-03:00');
+ assert.equal((end-start)/3600000,12+50/60);
+ assert.deepEqual([view({start,end},'2026-12-03','America/Santiago').a,view({start,end},'2026-12-03','America/Santiago').b],[0,680]);
+});
+test('DST rules use the future date, not the viewing clock',()=>{
+ assert.equal(parts(at('2026-12-08','12:00','Australia/Melbourne'),'Australia/Brisbane').time,'11:00');
+ assert.throws(()=>at('2026-03-08','02:30','America/New_York'),/does not exist/);
+ assert.equal(new Date(at('2026-11-01','01:30','America/New_York')).toISOString(),'2026-11-01T05:30:00.000Z');
+});
+test('Busy events merge and transparent events do not block a free slot',()=>{
+ assert.deepEqual(gaps([{a:600,b:660},{a:630,b:720},{a:760,b:800,busy:false},{a:980,b:1080}],540,1020,30),[[540,600],[720,980]]);
+ assert.deepEqual(gaps([{a:0,b:1440}],540,1020,30),[]);
+});
+test('All-day uses exclusive end and declined Google events are skipped',()=>{
+ const e=googleEvent({summary:'Conference',start:{date:'2026-12-08'},end:{date:'2026-12-10'},id:'abc'},'shared',false);
+ assert.equal(view(e,'2026-12-09','America/Lima').b,1440);
+ assert.equal(view(e,'2026-12-10','America/Lima'),null);
+ assert.equal(googleEvent({attendees:[{self:true,responseStatus:'declined'}]},'shared',false),null);
+ assert.equal(week('2026-12-06'),'2026-11-30');
+});
+
+import {googlePayload,confirmedGoogleEvent,saveGoogleEvent} from './core.mjs';
+test('One-click save keeps 2 pm Lima as 2 pm Lima in Google',()=>{
+ const z='America/Lima',d='2026-12-08';
+ const p=googlePayload({title:'Client call',start:at(d,'14:00',z),end:at(d,'15:00',z),z},'flatabc123');
+ assert.deepEqual(p.start,{dateTime:'2026-12-08T19:00:00.000Z',timeZone:z});
+ assert.equal(confirmedGoogleEvent({...p,start:{dateTime:'2026-12-08T14:00:00-05:00'}},p),true);
+ assert.equal(confirmedGoogleEvent({...p,status:'cancelled'},p),false);
+});
+test('Retry reconciles existing Google event without another POST',async()=>{
+ const payload=googlePayload({title:'One click',start:Date.UTC(2026,11,8,19),end:Date.UTC(2026,11,8,20),z:'America/Lima'},'flatabc123');
+ const actions=[];
+ const found=await saveGoogleEvent({path:'calendars/demo/events',payload,retry:true,request:async (path,{method})=>{actions.push([path,method]);return Response.json(payload)}});
+ assert.equal(found.id,payload.id);
+ assert.deepEqual(actions,[['calendars/demo/events/flatabc123','GET']]);
+});
+test('New save uses a single POST and refuses mismatched confirmation',async()=>{
+ const payload=googlePayload({title:'One click',start:100000,end:200000,z:'UTC'},'flatabc123');
+ const actions=[];
+ await assert.rejects(saveGoogleEvent({path:'calendars/demo/events',payload,retry:false,request:async (path,{method,body})=>{actions.push(method);assert.deepEqual(JSON.parse(body),payload);return Response.json({...payload,id:'other123'})}}),/did not match/);
+ assert.deepEqual(actions,['POST']);
+});
+
+test('Nine on the diary page survives a Google round trip for each event city',()=>{
+ const day='2026-12-08', instants=[];
+ for(const z of ['America/Lima','Australia/Brisbane']){
+   const payload=googlePayload({title:'Appointment',start:at(day,'09:00',z),end:at(day,'10:00',z),z},'flatabc123');
+   instants.push(payload.start.dateTime);
+   const imported=googleEvent(payload,'work',true);
+   for(const viewer of ['Australia/Brisbane','America/Lima']){
+     assert.equal(view(imported,day,viewer).a,540);
+   }
+ }
+ assert.notEqual(instants[0],instants[1]);
+ const imported=googleEvent({id:'abc',start:{dateTime:day+'T09:00:00-05:00'},end:{dateTime:day+'T10:00:00-05:00'}},'work',true);
+ assert.equal(view(imported,day,'Australia/Brisbane').a,540);
+});
