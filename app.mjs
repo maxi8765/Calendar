@@ -57,6 +57,7 @@ function renderMini(shown){
 setInterval(()=>{const l=document.querySelector('.now-line');if(l)l.style.top=(100*nowMinutes()/1440)+'%'},60000);
 const isAuth=()=>!!token&&Date.now()<expires;
 const cache=()=>state.cache[monday];
+const narrowMq=matchMedia('(max-width:700px)');narrowMq.addEventListener('change',()=>render());
 function render(){
  const ds=dates(), list=$('#days'), banner=$('#banner'), cached=cache();
  const scrollTop=list.scrollTop, scrollLeft=list.scrollLeft;
@@ -64,7 +65,8 @@ function render(){
  const dayView=ds.length===1;
  list.classList.toggle('single-day',dayView);
  for(const [id,label] of [['prev','Previous'],['next','Next']])$('#'+id).setAttribute('aria-label',label+(dayView?' day':' week'));
- $('#range').textContent=dayView?format(focus,dayFmt)+' '+focus.slice(0,4):format(ds[0])+' – '+format(ds[6])+' '+ds[6].slice(0,4);
+ const narrow=narrowMq.matches, sameMonth=ds[0].slice(0,7)===ds[6].slice(0,7);
+ $('#range').textContent=narrow?(dayView?format(focus,dayFmt):(sameMonth?Number(ds[0].slice(8))+'–'+format(ds[6]):format(ds[0])+'–'+format(ds[6]))):dayView?format(focus,dayFmt)+' '+focus.slice(0,4):format(ds[0])+' – '+format(ds[6])+' '+ds[6].slice(0,4);
  if(state.demo){banner.append('Sample week. Your own calendar data isn’t shown yet.');banner.append(button('Start with a blank calendar',()=>{state.demo=false;persist();render()}))}
  else if(!cached){banner.append(syncing?'Loading Google events for this week…':'Only events saved here are shown. Google Calendar isn’t loaded for this week.');if(!syncing)banner.append(button('Google Calendar',openSync))}
  if(syncMessage&&syncMessage.startsWith('Device storage'))banner.append(' '+syncMessage);

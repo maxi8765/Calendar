@@ -112,3 +112,18 @@ dialog button { border-radius: 20px; }
 .row.lifted { opacity: .85; box-shadow: 0 6px 10px 4px rgba(0,0,0,.15), 0 2px 3px rgba(0,0,0,.3); z-index: 5; }
 .row.ghost { left: 0; width: 100%; opacity: .7; pointer-events: none; }
 body.dragging, body.dragging * { cursor: grabbing !important; }
+
+/* Phone: header on one line */
+@media (max-width: 700px) {
+  .top { flex-wrap: nowrap; gap: 3px; padding: 6px 6px; min-height: 0; overflow-x: auto; scrollbar-width: none; }
+  .top::-webkit-scrollbar { display: none; }
+  .brand { display: none; }
+  .top .period { flex: none; gap: 0; }
+  .top .view { order: 0; gap: 3px; flex: none; }
+  .top-actions { flex: none; flex-wrap: nowrap; }
+  #range { font-size: 14px; font-weight: 500; margin: 0 4px 0 0; order: 0; flex-basis: auto; }
+  .period #prev, .period #next { width: 24px; min-width: 24px; height: 32px; min-height: 32px; }
+  #today, .top select, .top-actions button { padding: 0 7px; min-height: 32px; font-size: 12px; }
+  .top select { padding-right: 2px; }
+  #syncOpen .wide { display: none; }
+}
