@@ -307,6 +307,31 @@ async function endDrag(ev,cancelled){
  catch(x){render();flash(x.message)}
 }
 window.addEventListener('pointerup',ev=>endDrag(ev,false));
+// Swipe left or right on the calendar to go to the next or previous day or week.
+// Vertical moves still scroll; a hold-then-drag still moves events.
+let swipe=null;
+const swipeParts=()=>[...$('#days').children];
+function swipeMove(x){for(const n of swipeParts())n.style.transform=x?'translateX('+x+'px)':''}
+$('#days').addEventListener('touchstart',ev=>{
+ if(ev.touches.length!==1){swipe=null;return}
+ const t=ev.touches[0];swipe={x0:t.clientX,y0:t.clientY,t0:Date.now(),dx:0,mode:''};
+},{passive:true});
+$('#days').addEventListener('touchmove',ev=>{
+ if(!swipe||drag?.active){swipe=null;swipeMove(0);return}
+ const t=ev.touches[0],dx=t.clientX-swipe.x0,dy=t.clientY-swipe.y0;
+ if(!swipe.mode){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;swipe.mode=Math.abs(dx)>Math.abs(dy)?'x':'y'}
+ if(swipe.mode!=='x')return;
+ ev.preventDefault();swipe.dx=dx;swipeMove(dx*0.6);
+},{passive:false});
+$('#days').addEventListener('touchend',()=>{
+ const g=swipe;swipe=null;if(!g||g.mode!=='x')return;
+ const fast=Date.now()-g.t0<350&&Math.abs(g.dx)>40, far=Math.abs(g.dx)>$('#days').clientWidth*0.25;
+ if(!(fast||far)){for(const n of swipeParts())n.style.transition='transform .15s';swipeMove(0);setTimeout(()=>swipeParts().forEach(n=>n.style.transition=''),160);return}
+ const dir=g.dx<0?1:-1;
+ for(const n of swipeParts()){n.style.transition='transform .12s ease-in';n.style.transform='translateX('+(-dir*$('#days').clientWidth)+'px)'}
+ setTimeout(()=>setFocus(add(focus,dir*periodLength())),120);
+});
+$('#days').addEventListener('touchcancel',()=>{swipe=null;swipeMove(0)});
 window.addEventListener('pointercancel',ev=>endDrag(ev,true));
 window.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&drag)endDrag(ev,true)});
 window.addEventListener('contextmenu',ev=>{if(drag)ev.preventDefault()});

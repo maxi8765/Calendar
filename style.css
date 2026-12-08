@@ -134,3 +134,16 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 /* All-day events: one line each, like Google Calendar, so they fit in the pinned band */
 .all-cell .row { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 18px; min-height: 0; padding: 2px 8px; }
 .all-day { max-height: 30vh; }
+
+/* Swipe between days and weeks; on a phone the whole week fits the screen */
+.days { touch-action: pan-y; overflow-x: hidden; }
+@media (max-width: 700px) {
+  .days { --columns: 36px repeat(7, minmax(0, 1fr)); }
+  .week-head, .all-day, .time-grid, .pinned-days { min-width: 0; }
+  .days:not(.single-day) .date-number { width: 32px; height: 32px; min-width: 32px; min-height: 32px; font-size: 17px; }
+  .days:not(.single-day) .weekday { font-size: 10px; letter-spacing: 0; }
+  .days:not(.single-day) .time-column .row { padding: 1px 2px; font-size: 10px; }
+  .days:not(.single-day) .time-column .row b { font-size: 10px; }
+  .clock.axis { padding-right: 4px; }
+  .week-head .axis { font-size: 0; }
+}
