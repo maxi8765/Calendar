@@ -130,3 +130,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
   #syncOpen .wide { display: none; }
   .top #install { display: none; }
 }
+
+/* All-day events: one line each, like Google Calendar, so they fit in the pinned band */
+.all-cell .row { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 18px; min-height: 0; padding: 2px 8px; }
+.all-day { max-height: 30vh; }
