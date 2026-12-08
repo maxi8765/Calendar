@@ -128,4 +128,5 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
   #today, .top select, .top-actions button { padding: 0 7px; min-height: 32px; font-size: 12px; }
   .top select { padding-right: 2px; }
   #syncOpen .wide { display: none; }
+  .top #install { display: none; }
 }
