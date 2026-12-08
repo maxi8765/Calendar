@@ -33,7 +33,7 @@ export function view(ev,d,z){
 export function googleEvent(e,cal,primary){
   if(e.status==='cancelled'||e.attendees?.some(a=>a.self&&a.responseStatus==='declined'))return null;
   const id=(e.iCalUID||cal+':'+e.id)+'|'+(e.originalStartTime?.dateTime||e.originalStartTime?.date||e.start?.dateTime||e.start?.date);
-  const a={id,title:e.summary||'Busy',busy:e.transparency!=='transparent',source:'Google',url:e.htmlLink,calendar:cal,primary};
+  const a={id,gid:e.id,title:e.summary||'Busy',busy:e.transparency!=='transparent',source:'Google',url:e.htmlLink,calendar:cal,primary};
   if(e.start?.date&&e.end?.date)return {...a,date:e.start.date,endDate:e.end.date};
   const start=Date.parse(e.start?.dateTime),end=Date.parse(e.end?.dateTime);
   if(!Number.isFinite(start)||end<=start)return null;
@@ -81,4 +81,17 @@ export async function saveGoogleEvent({request,path,payload,retry}){
   if(r.status===409){const existing=await lookup();if(existing.ok)return accept(existing); throw await calendarError(existing, 'Check existing event', 'Retry the same event.');}
   if(r.status===401||r.status===403)throw await calendarError(r, 'Save event', 'Reconnect with write access and retry.');
   throw await calendarError(r, 'Save event', 'Google did not confirm the save. Retry the same event to check before creating another copy.');
+}
+
+// Body for changing an existing Google event. The event keeps the time zone of the place it happens.
+export function googlePatch({title,start,end,z}){
+  if(!title.trim()||!Number.isFinite(start)||!Number.isFinite(end)||end<=start||(z&&!validZone(z)))throw Error('Check the title, date and local time.');
+  const t=x=>({dateTime:new Date(x).toISOString(),...(z?{timeZone:z}:{})});
+  return {summary:title,start:t(start),end:t(end),...(z?{extendedProperties:{private:{paperCalendarZone:z}}}:{})};
+}
+// New start and end after dragging an event from (d0,a0,b0) to (d1,a1,b1), in minutes of that day's clock at the event's place.
+export function movedTimes(ev,d0,a0,b0,d1,a1,b1){
+  if(ev.z){const t=(d,m)=>m>=1440?at(add(d,1),'00:00',ev.z):at(d,hm(m),ev.z);return {start:t(d1,a1),end:t(d1,b1)}}
+  const days=(Date.parse(d1+'T12:00Z')-Date.parse(d0+'T12:00Z'))/dayMS;
+  return {start:ev.start+(days*1440+a1-a0)*60000,end:ev.end+(days*1440+b1-b0)*60000};
 }

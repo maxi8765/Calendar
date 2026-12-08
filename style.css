@@ -106,3 +106,9 @@ dialog button { border-radius: 20px; }
   #range { font-size: 18px; margin-left: 4px; }
   .top .view { order: 5; }
 }
+.time-column { user-select: none; -webkit-user-select: none; }
+.time-column .row.movable { cursor: pointer; }
+.resize-handle { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; }
+.row.lifted { opacity: .85; box-shadow: 0 6px 10px 4px rgba(0,0,0,.15), 0 2px 3px rgba(0,0,0,.3); z-index: 5; }
+.row.ghost { left: 0; width: 100%; opacity: .7; pointer-events: none; }
+body.dragging, body.dragging * { cursor: grabbing !important; }

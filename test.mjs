@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {at,view,parts,week,googleEvent} from './core.mjs';
+import {at,view,parts,week,googleEvent,googlePatch,movedTimes} from './core.mjs';
 test('A fixed meeting moves with a day’s city, a floating meeting does not',()=>{
  const d='2026-12-08', start=at(d,'10:00','America/Lima'), end=at(d,'11:00','America/Lima');
  assert.equal(new Date(start).toISOString(),'2026-12-08T15:00:00.000Z');
@@ -61,4 +61,19 @@ test('Nine on the diary page survives a Google round trip for each event city',(
  assert.notEqual(instants[0],instants[1]);
  const imported=googleEvent({id:'abc',start:{dateTime:day+'T09:00:00-05:00'},end:{dateTime:day+'T10:00:00-05:00'}},'work',true);
  assert.equal(view(imported,day,'Australia/Brisbane').a,540);
+});
+
+test('Dragging a Lima event from 9:00 Wed to 14:00 Thu keeps it in Lima time',()=>{
+ const z='America/Lima',ev={start:at('2026-12-09','09:00',z),end:at('2026-12-09','10:00',z),z};
+ const m=movedTimes(ev,'2026-12-09',540,600,'2026-12-10',840,900);
+ assert.equal(parts(m.start,z).date+' '+parts(m.start,z).time,'2026-12-10 14:00');
+ assert.equal(parts(m.end,z).time,'15:00');
+ const body=googlePatch({title:'Call',start:m.start,end:m.end,z});
+ assert.equal(body.start.timeZone,z);assert.equal(body.end.timeZone,z);
+});
+test('Dragging an event with only a UTC offset shifts it by the same amount',()=>{
+ const ev={start:Date.parse('2026-12-09T09:00:00+10:00'),end:Date.parse('2026-12-09T10:00:00+10:00'),offsetMinutes:600};
+ const m=movedTimes(ev,'2026-12-09',540,600,'2026-12-09',570,660);
+ assert.equal(m.start,Date.parse('2026-12-09T09:30:00+10:00'));assert.equal(m.end,Date.parse('2026-12-09T11:00:00+10:00'));
+ assert.equal(googlePatch({title:'X',start:m.start,end:m.end}).start.timeZone,undefined);
 });

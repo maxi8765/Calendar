@@ -1,4 +1,4 @@
-import {add,week,parts,validZone,min,hm,at,view,googleEvent,googlePayload,saveGoogleEvent,calendarError} from './core.mjs';
+import {add,week,parts,validZone,min,hm,at,view,googleEvent,googlePayload,googlePatch,movedTimes,saveGoogleEvent,calendarError} from './core.mjs';
 const $=s=>document.querySelector(s), key='flat-calendar.v1';
 const el=(tag,cls,value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!=null)e.textContent=value;return e};
 const button=(label,cb,cls)=>{const b=el('button',cls,label);b.type='button';b.onclick=cb;return b};
@@ -88,13 +88,7 @@ function render(){
   let entries;
   try{entries=rows.map(e=>view(e,d,'UTC')).filter(Boolean).sort((a,b)=>a.a-b.a||b.b-a.b)}
   catch{column.append(el('p','sub','This date has no usable local clock.'));continue}
-  column.onclick=event=>{
-    if(event.target!==column)return;
-    const bounds=column.getBoundingClientRect();
-    const quarter=Math.floor((event.clientY-bounds.top)/bounds.height*96);
-    const start=Math.min(95,Math.max(0,quarter))*15;
-    openEvent(d,hm(start),hm(Math.min(1439,start+60)));
-  };
+  column.dataset.date=d;
   let group=[], ends=[];
   function finishGroup(){
     for(const {block,lane} of group){
@@ -104,7 +98,7 @@ function render(){
     group=[];ends=[];
   }
   for(const e of entries){
-    const block=button('',()=>detail(e,d),'row '+(e.busy===false?'note':'event'));
+    const block=button('',()=>{if(suppressClick)return;detail(e,d)},'row '+(e.busy===false?'note':'event'));
     block.title=(e.all?'All day':span(e.a,e.b))+' · '+e.title;
     block.setAttribute('aria-label',block.title);
     if(e.all){hasAllDay=true;block.textContent=e.title;band.append(block);continue}
@@ -115,6 +109,8 @@ function render(){
     block.style.top=(100*e.a/1440)+'%';
     block.style.height=(100*(e.b-e.a)/1440)+'%';
     block.append(el('b','',e.title),document.createTextNode(span(e.a,e.b)));
+    block._entry=e;
+    if(movable(e)){block.classList.add('movable');block.append(el('span','resize-handle'))}
     column.append(block);
   }
   finishGroup();
@@ -146,9 +142,11 @@ function eventButtons(){
  $('#saveEvent').textContent=enabled?'Save to Google':canWrite()?'Choose a writable calendar':'Enable Google saves';
  $('#localSave').hidden=false;
  $('#toGoogle').hidden=enabled;
+ if(editGoogle){$('#saveTargetLabel').hidden=true;$('#localSave').hidden=true;$('#toGoogle').hidden=true;$('#saveEvent').textContent=canWrite()?'Save changes':'Enable Google saves'}
  for(const x of [$('#saveEvent'),$('#localSave'),$('#toGoogle'),target])x.disabled=writing;
 }
-function openEvent(d,a='09:00',b='10:00',ev){const pending=!ev&&canWrite()?pendingWrite:null;if(pending){({d,a,b}=pending.fields)}if(b==='24:00')b='23:59';editId=ev?.id||pending?.localId;ef.reset();f.title.value=ev?.title||pending?.fields.title||'';f.date.value=d;f.start.value=a;f.end.value=b;f.eventPlace.value=ev?.place||ev?.z||pending?.fields.place||pending?.fields.z||'';ef.querySelector('h2').textContent=ev?'Edit event':'Add an event';err(ef,pending?'An earlier Google save wasn’t confirmed. Save again to check it first.':'');eventButtons();$('#event').showModal()}
+let editGoogle=null;
+function openEvent(d,a='09:00',b='10:00',ev){editGoogle=ev?.source==='Google'?ev:null;const pending=!ev&&canWrite()?pendingWrite:null;if(pending){({d,a,b}=pending.fields)}if(b==='24:00')b='23:59';editId=ev?.id||pending?.localId;ef.reset();f.title.value=ev?.title||pending?.fields.title||'';f.date.value=d;f.start.value=a;f.end.value=b;f.eventPlace.value=ev?.place||ev?.z||(editGoogle?calZone(ev.calendar):'')||pending?.fields.place||pending?.fields.z||'';ef.querySelector('h2').textContent=ev?'Edit event':'Add an event';err(ef,pending?'An earlier Google save wasn’t confirmed. Save again to check it first.':'');eventButtons();$('#event').showModal()}
 $('#eventOpen').onclick=()=>openEvent(focus);
 function eventData(forGoogle=true){
  const title=f.title.value.trim(),d=f.date.value,a=f.start.value,b=f.end.value;
@@ -172,6 +170,14 @@ ef.onsubmit=async e=>{
  if(!canWrite()){
   if(!state.clientId){err(ef,'Configure Google Calendar in the Google Calendar panel first.');return}
   try{await loadGoogle();connectGoogle(true)}catch(x){err(ef,x.message)}
+  return
+ }
+ if(editGoogle){
+  let data;try{data=eventData()}catch(x){err(ef,x.message);return}
+  writing=true;eventButtons();err(ef,'');
+  try{await updateGoogle(editGoogle,data);$('#event').close();setFocus(data.d)}
+  catch(x){err(ef,x.message)}
+  finally{writing=false;eventButtons()}
   return
  }
  const cal=writable().find(x=>x.id===$('#saveTarget').value);
@@ -208,9 +214,92 @@ $('#toGoogle').onclick=()=>{if(!ef.reportValidity())return;try{const e=eventData
 function detail(e,d){$('#detailTitle').textContent=e.title;$('#detailTime').textContent=(e.all?'All day':span(e.a,e.b))+' · '+format(d,dayFmt)+(e.place||e.z?' · '+(e.place||e.z):'')+' · '+(e.source==='Flat Calendar'?'Paper Calendar':e.source);
  const a=$('#detailActions');a.replaceChildren(); if(e.source==='Flat Calendar'){
  a.append(button('Edit or save to Google',()=>{$('#detail').close();openEvent(d,hm(e.a),hm(e.b),e)}),button('Delete',()=>{if(!confirm('Delete this local event?'))return;state.events=state.events.filter(x=>x.id!==e.id);persist();$('#detail').close();render()}));
- }else if(e.source==='Google'&&e.url){try{const u=new URL(e.url);if(u.protocol==='https:'&&['calendar.google.com','www.google.com'].includes(u.hostname)){const l=el('a','','View in Google Calendar');l.href=u.href;l.target='_blank';l.rel='noopener noreferrer';a.append(l)}}catch{}}
+ }else if(e.source==='Google'){
+  if(e.gid&&state.calendars.find(c=>c.id===e.calendar)?.canWrite){
+   if(!e.all&&wholeDay(e))a.append(button('Edit',()=>{$('#detail').close();openEvent(d,hm(e.a),hm(e.b),e)}));
+   a.append(button('Delete',async()=>{if(!confirm('Delete this event from Google Calendar?'))return;try{await deleteGoogle(e);$('#detail').close()}catch(x){$('#detailTime').textContent=x.message}}));
+  }
+ }
+ if(e.source==='Google'&&e.url){try{const u=new URL(e.url);if(u.protocol==='https:'&&['calendar.google.com','www.google.com'].includes(u.hostname)){const l=el('a','','View in Google Calendar');l.href=u.href;l.target='_blank';l.rel='noopener noreferrer';a.append(l)}}catch{}}
  $('#detail').showModal()
 }
+const calZone=id=>state.calendars.find(c=>c.id===id)?.tz||'';
+const wholeDay=e=>e.source!=='Google'||Math.round((e.end-e.start)/60000)===e.b-e.a;
+const movable=e=>!e.all&&(e.source==='Flat Calendar'||(e.source==='Google'&&!!e.gid&&wholeDay(e)&&!!state.calendars.find(c=>c.id===e.calendar)?.canWrite));
+function flash(message){const s=$('#savedStatus');s.textContent=message;setTimeout(()=>{if(s.textContent===message)s.textContent=''},9000)}
+function gcall(path,opt={}){return fetch('https://www.googleapis.com/calendar/v3/'+path,{...opt,cache:'no-store',referrerPolicy:'no-referrer',headers:{Authorization:'Bearer '+token,...(opt.body?{'Content-Type':'application/json'}:{})},signal:AbortSignal.timeout(15000)})}
+function cacheRows(fn){for(const k of Object.keys(state.cache))state.cache[k].events=fn(state.cache[k].events)}
+async function updateGoogle(e,{title,start,end,z}){
+ if(!canWrite())throw Error('Enable Google saves in the Google Calendar panel to change Google events.');
+ const cal=state.calendars.find(c=>c.id===e.calendar);
+ if(!cal?.canWrite)throw Error('You can’t change events in '+(cal?.name||'this calendar')+'.');
+ const body=googlePatch({title,start,end,z});
+ const before=JSON.stringify(state.cache);
+ cacheRows(rows=>rows.map(r=>r.id===e.id?{...r,title,start,end,...(z?{z,offsetMinutes:undefined}:{})}:r));render();
+ try{
+  const r=await gcall('calendars/'+encodeURIComponent(cal.id)+'/events/'+encodeURIComponent(e.gid),{method:'PATCH',body:JSON.stringify(body)});
+  if(r.status===401){token='';expires=0}
+  if(!r.ok)throw await calendarError(r,'Update event',r.status===401?'Reconnect to Google and try again.':'');
+  const row=googleEvent(await r.json(),cal.id,cal.primary);
+  cacheRows(rows=>rows.filter(x=>x.id!==e.id));
+  if(row&&state.cache[monday])state.cache[monday].events.push(row);
+  persist();render();flash('Updated in '+cal.name+'.');syncWeek();
+ }catch(x){state.cache=JSON.parse(before);render();throw x}
+}
+async function deleteGoogle(e){
+ if(!canWrite())throw Error('Enable Google saves in the Google Calendar panel to delete Google events.');
+ const cal=state.calendars.find(c=>c.id===e.calendar);
+ const r=await gcall('calendars/'+encodeURIComponent(cal.id)+'/events/'+encodeURIComponent(e.gid),{method:'DELETE'});
+ if(r.status===401){token='';expires=0}
+ if(!r.ok&&r.status!==410)throw await calendarError(r,'Delete event',r.status===401?'Reconnect to Google and try again.':'');
+ cacheRows(rows=>rows.filter(x=>x.id!==e.id));persist();render();flash('Deleted from '+cal.name+'.');
+}
+// Dragging: drag on empty space to create, drag an event to move it, drag its bottom edge to resize.
+// With touch, hold still for a moment first so normal scrolling still works.
+const SNAP=15;let drag=null,suppressClick=false;
+const minAt=(col,y)=>{const r=col.getBoundingClientRect();return Math.max(0,Math.min(1440,Math.round((y-r.top)/r.height*1440/SNAP)*SNAP))};
+const colAt=x=>[...document.querySelectorAll('.time-column')].find(c=>{const r=c.getBoundingClientRect();return x>=r.left&&x<r.right});
+function place2(node,a,b){node.style.top=(100*a/1440)+'%';node.style.height=(100*(b-a)/1440)+'%'}
+function startDrag(){
+ drag.active=true;document.body.classList.add('dragging');
+ if(drag.kind==='create'){drag.ghost=el('div','row event ghost');drag.col.append(drag.ghost);drag.a=drag.start;drag.b=drag.start+SNAP;place2(drag.ghost,drag.a,drag.b)}
+ else{drag.block.classList.add('lifted');drag.block.style.left='0';drag.block.style.width='100%';drag.a=drag.e.a;drag.b=drag.e.b;drag.d1=drag.d}
+}
+$('#days').addEventListener('pointerdown',ev=>{
+ if(ev.button!==0||drag)return;
+ const col=ev.target.closest('.time-column');if(!col)return;
+ const block=ev.target.closest('.row.movable');
+ if(block)drag={kind:ev.target.classList.contains('resize-handle')?'resize':'move',block,e:block._entry,d:col.dataset.date,col,grab:minAt(col,ev.clientY)-block._entry.a};
+ else if(ev.target===col){const m=Math.floor(minAt(col,ev.clientY-0.5*col.getBoundingClientRect().height/96)/SNAP)*SNAP;drag={kind:'create',col,d:col.dataset.date,start:Math.min(1440-SNAP,m)}}
+ else return;
+ Object.assign(drag,{x0:ev.clientX,y0:ev.clientY,touch:ev.pointerType!=='mouse',active:false});
+ if(drag.touch)drag.timer=setTimeout(()=>{if(drag&&!drag.active)startDrag()},400);
+});
+window.addEventListener('pointermove',ev=>{
+ if(!drag)return;
+ const dist=Math.hypot(ev.clientX-drag.x0,ev.clientY-drag.y0);
+ if(!drag.active){if(drag.touch){if(dist>8){clearTimeout(drag.timer);drag=null}return}if(dist<4)return;startDrag()}
+ if(drag.kind==='create'){const m=minAt(drag.col,ev.clientY);drag.a=Math.min(drag.start,m);drag.b=Math.max(drag.start+SNAP,m);place2(drag.ghost,drag.a,drag.b)}
+ else if(drag.kind==='resize'){drag.b=Math.max(drag.a+SNAP,minAt(drag.col,ev.clientY));place2(drag.block,drag.a,drag.b)}
+ else{const col=colAt(ev.clientX)||drag.col;const dur=drag.e.b-drag.e.a;drag.a=Math.max(0,Math.min(1440-dur,minAt(col,ev.clientY)-drag.grab));drag.b=drag.a+dur;if(col!==drag.block.parentNode)col.append(drag.block);drag.d1=col.dataset.date;place2(drag.block,drag.a,drag.b)}
+});
+document.addEventListener('touchmove',ev=>{if(drag?.active)ev.preventDefault()},{passive:false});
+async function endDrag(ev,cancelled){
+ if(!drag)return;const g=drag;drag=null;clearTimeout(g.timer);document.body.classList.remove('dragging');
+ if(!g.active){if(!cancelled&&g.kind==='create')openEvent(g.d,hm(g.start),hm(Math.min(1439,g.start+60)));return}
+ suppressClick=true;setTimeout(()=>{suppressClick=false},0);
+ if(cancelled){render();return}
+ if(g.kind==='create'){g.ghost.remove();openEvent(g.d,hm(g.a),hm(Math.min(1439,g.b)));return}
+ const d1=g.kind==='move'?g.d1:g.d;
+ if(d1===g.d&&g.a===g.e.a&&g.b===g.e.b){render();return}
+ if(g.e.source==='Flat Calendar'){const row=state.events.find(x=>x.id===g.e.id);if(row){row.date=d1;row.a=g.a;row.b=Math.min(g.b,1439)}persist();render();return}
+ try{const t=movedTimes(g.e,g.d,g.e.a,g.e.b,d1,g.a,g.b);await updateGoogle(g.e,{title:g.e.title,start:t.start,end:t.end,z:g.e.z})}
+ catch(x){render();flash(x.message)}
+}
+window.addEventListener('pointerup',ev=>endDrag(ev,false));
+window.addEventListener('pointercancel',ev=>endDrag(ev,true));
+window.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&drag)endDrag(ev,true)});
+window.addEventListener('contextmenu',ev=>{if(drag)ev.preventDefault()});
 const scope='https://www.googleapis.com/auth/calendar.readonly';
 const writeScope='https://www.googleapis.com/auth/calendar.events';
 function loadGoogle(){if(window.google?.accounts?.oauth2)return Promise.resolve();if(!gis)gis=new Promise((resolve,reject)=>{const script=el('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=resolve;script.onerror=()=>{script.remove();gis=null;reject(Error('Google sign-in couldn’t load. Try again online.'))};document.head.append(script)});return gis}
@@ -252,9 +341,9 @@ function connectGoogle(enableWrite){
   if(writeGranted)state.writePreferred=true;
   expires=Date.now()+Number(response.expires_in)*1000-30000;
   syncMessage='Loading calendar list…';syncing=true;showSync();
-  try{const items=await getAll('users/me/calendarList',{maxResults:250,fields:'nextPageToken,items(id,summary,summaryOverride,primary,accessRole,selected)'},auth);
+  try{const items=await getAll('users/me/calendarList',{maxResults:250,fields:'nextPageToken,items(id,summary,summaryOverride,primary,accessRole,selected,timeZone)'},auth);
    if(epoch!==syncEpoch)return;
-   state.calendars=items.filter(x=>x.accessRole!=='freeBusyReader'&&x.id).map(x=>({id:x.id,name:x.summaryOverride||x.summary||'Calendar',primary:x.primary===true,default:x.selected===true,canWrite:x.accessRole==='owner'||x.accessRole==='writer'}));
+   state.calendars=items.filter(x=>x.accessRole!=='freeBusyReader'&&x.id).map(x=>({id:x.id,name:x.summaryOverride||x.summary||'Calendar',primary:x.primary===true,default:x.selected===true,canWrite:x.accessRole==='owner'||x.accessRole==='writer',tz:x.timeZone}));
    const same=prior.find(x=>x.primary)?.id===state.calendars.find(x=>x.primary)?.id&&prior.some(x=>x.primary);
    state.selected=state.calendars.filter(x=>same?previousSelection.includes(x.id):x.primary).map(x=>x.id);
    if(!same){state.cache={};state.writeTarget='';}
