@@ -1,6 +1,6 @@
 # Flat Calendar
 
-Buildless installable PWA. The week is rendered in the city assigned to each date, independent of device time zone. A local-clock item follows that day’s city; fixed and Google events retain their actual instant. A single city is selected per date. Schedule blocks, including imported ones that span midnight or travel days, are projected into that date’s display zone. Use Settings for working hours and minimum free slot.
+Buildless installable PWA. The week is rendered in the city assigned to each date, independent of device time zone. A local-clock item follows that day’s city; fixed and Google events retain their actual instant. A single city is selected per date. Schedule blocks, including imported ones that span midnight or travel days, are projected into that date’s display zone.
 
 ## Google Calendar
 A Google Cloud project with Calendar API enabled and an OAuth web application client is required. Add the live site origin to Authorized JavaScript origins. If the project is in Testing, add the Google account as a test user. The private hosted build has a default public client ID; other deployments can override it in the app’s Google Calendar panel. Click Connect Google, consent and select calendars. This consent is separate from ChatGPT’s Google Calendar connector.
@@ -9,4 +9,4 @@ The app reads Google Calendar through Google Identity Services and the Calendar 
 
 ## Test
 
-`node --test` verifies core timezone projection, DST, free slot calculation, all-day events, and Google event filtering.
+`node --test` verifies core timezone projection, DST, all-day events, and Google event filtering.

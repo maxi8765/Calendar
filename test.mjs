@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {at,view,parts,gaps,week,googleEvent} from './core.mjs';
+import {at,view,parts,week,googleEvent} from './core.mjs';
 test('A fixed meeting moves with a day’s city, a floating meeting does not',()=>{
  const d='2026-12-08', start=at(d,'10:00','America/Lima'), end=at(d,'11:00','America/Lima');
  assert.equal(new Date(start).toISOString(),'2026-12-08T15:00:00.000Z');
@@ -17,10 +17,6 @@ test('DST rules use the future date, not the viewing clock',()=>{
  assert.equal(parts(at('2026-12-08','12:00','Australia/Melbourne'),'Australia/Brisbane').time,'11:00');
  assert.throws(()=>at('2026-03-08','02:30','America/New_York'),/does not exist/);
  assert.equal(new Date(at('2026-11-01','01:30','America/New_York')).toISOString(),'2026-11-01T05:30:00.000Z');
-});
-test('Busy events merge and transparent events do not block a free slot',()=>{
- assert.deepEqual(gaps([{a:600,b:660},{a:630,b:720},{a:760,b:800,busy:false},{a:980,b:1080}],540,1020,30),[[540,600],[720,980]]);
- assert.deepEqual(gaps([{a:0,b:1440}],540,1020,30),[]);
 });
 test('All-day uses exclusive end and declined Google events are skipped',()=>{
  const e=googleEvent({summary:'Conference',start:{date:'2026-12-08'},end:{date:'2026-12-10'},id:'abc'},'shared',false);

@@ -1,4 +1,4 @@
-import {add,week,parts,validZone,min,hm,at,view,gaps,googleEvent,googlePayload,saveGoogleEvent,calendarError} from './core.mjs';
+import {add,week,parts,validZone,min,hm,at,view,googleEvent,googlePayload,saveGoogleEvent,calendarError} from './core.mjs';
 const $=s=>document.querySelector(s), key='flat-calendar.v1';
 const el=(tag,cls,value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!=null)e.textContent=value;return e};
 const button=(label,cb,cls)=>{const b=el('button',cls,label);b.type='button';b.onclick=cb;return b};
@@ -7,7 +7,7 @@ Object.keys(cities).forEach(x=>{const o=el('option');o.value=x;$('#zones').appen
 for(const x of Intl.supportedValuesOf?.('timeZone')||[]){const o=el('option');o.value=x;$('#zones').append(o)}
 const place=s=>{s=s.trim();const k=Object.keys(cities).find(k=>k.toLowerCase()===s.toLowerCase());if(k)return {name:k,z:cities[k]};if(s&&validZone(s))return {name:s.split('/').pop().replaceAll('_',' '),z:s};throw Error('Choose a city or enter a time zone such as Europe/Berlin.')};
 let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
-const base={home:{name:'Brisbane',z:'Australia/Brisbane'},from:'09:00',to:'17:00',length:30,weekend:false,demo:true,trips:[],events:[],clientId:'',cache:{},calendars:[],selected:[],writePreferred:false,writeTarget:"",pendingWrite:null};
+const base={home:{name:'Brisbane',z:'Australia/Brisbane'},demo:true,trips:[],events:[],clientId:'',cache:{},calendars:[],selected:[],writePreferred:false,writeTarget:"",pendingWrite:null};
 const state={...base,...saved};
 // Google OAuth client IDs identify a browser app; they are not client secrets.
 state.clientId ||= '688501810382-rfjlp3nu1tgpqflo2usequiblsfoojj0.apps.googleusercontent.com';

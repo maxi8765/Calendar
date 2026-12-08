@@ -30,14 +30,6 @@ export function view(ev,d,z){
   const b=ev.end>=hi?1440:min(parts(ev.end,z).time);
   return {...ev,a,b:Math.max(a+1,b)};
 }
-export function gaps(items,start,end,duration){
-  let cursor=start,result=[];
-  for(const e of items.filter(e=>e.busy!==false&&e.b>start&&e.a<end).sort((a,b)=>a.a-b.a||a.b-b.b)){
-    if(e.a-cursor>=duration)result.push([cursor,e.a]); cursor=Math.max(cursor,e.b);
-  }
-  if(end-cursor>=duration)result.push([cursor,end]);
-  return result;
-}
 export function googleEvent(e,cal,primary){
   if(e.status==='cancelled'||e.attendees?.some(a=>a.self&&a.responseStatus==='declined'))return null;
   const id=(e.iCalUID||cal+':'+e.id)+'|'+(e.originalStartTime?.dateTime||e.originalStartTime?.date||e.start?.dateTime||e.start?.date);
