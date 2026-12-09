@@ -2,6 +2,7 @@
   "name": "calendar",
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
+  "keep_vars": true,
   "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/auth/*"] },
   "vars": { "GOOGLE_CLIENT_ID": "688501810382-rfjlp3nu1tgpqflo2usequiblsfoojj0.apps.googleusercontent.com" },
   "d1_databases": [

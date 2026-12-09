@@ -106,3 +106,14 @@ test('An event labelled UTC shows in the calendar zone instead',()=>{
  const row=googleEvent(e,'me',true,'Australia/Brisbane');
  assert.equal(row.z,'Australia/Brisbane');assert.equal(parts(row.start,row.z).time,'12:30');
 });
+
+test('A video call from London is marked as floating; a flight is not',()=>{
+ const call={id:'c',summary:'Board call',hangoutLink:'https://meet.google.com/x',start:{dateTime:'2026-12-09T14:00:00+00:00',timeZone:'Europe/London'},end:{dateTime:'2026-12-09T15:00:00+00:00',timeZone:'Europe/London'}};
+ const row=googleEvent(call,'me',true,'Australia/Brisbane');assert.equal(row.floating,true);
+ // shown on the clock of the day it is placed in: 14:00 London is 09:00 in Quito
+ const v=view({...row,z:undefined},'2026-12-09','America/Guayaquil');assert.equal(v.a,540);
+ const flight={id:'f',summary:'Flight',location:'Cusco CUZ',start:{dateTime:'2026-12-09T01:05:00+10:00',timeZone:'Australia/Brisbane'},end:{dateTime:'2026-12-09T02:40:00+10:00',timeZone:'Australia/Brisbane'}};
+ assert.equal(googleEvent(flight,'me',true,'Australia/Brisbane').floating,undefined);
+ const stay={id:'s',summary:'Stay',location:'Hotel La Basílica Quito',start:{date:'2026-12-09'},end:{date:'2026-12-10'}};
+ assert.equal(googleEvent(stay,'me',true,'Australia/Brisbane',{Quito:'America/Guayaquil'}).placeZ,'America/Guayaquil');
+});

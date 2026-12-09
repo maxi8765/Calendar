@@ -58,7 +58,7 @@ export function googleEvent(e,cal,primary,calZone='',cities={}){
   if(e.status==='cancelled'||e.attendees?.some(a=>a.self&&a.responseStatus==='declined'))return null;
   const id=(e.iCalUID||cal+':'+e.id)+'|'+(e.originalStartTime?.dateTime||e.originalStartTime?.date||e.start?.dateTime||e.start?.date);
   const a={id,gid:e.id,title:e.summary||'Busy',busy:e.transparency!=='transparent',source:'Google',url:e.htmlLink,calendar:cal,primary};
-  if(e.start?.date&&e.end?.date)return {...a,date:e.start.date,endDate:e.end.date};
+  if(e.start?.date&&e.end?.date){const pz=zoneFromLocation(e.location,cities);return {...a,date:e.start.date,endDate:e.end.date,...(pz?{placeZ:pz}:{})}}
   const start=Date.parse(e.start?.dateTime),end=Date.parse(e.end?.dateTime);
   if(!Number.isFinite(start)||end<=start)return null;
   // Zone order: one Paper Calendar saved; one set on purpose in Google (different from the calendar's own);
@@ -70,6 +70,11 @@ export function googleEvent(e,cal,primary,calZone='',cities={}){
   if(!zone&&given&&validZone(given)&&calZone&&given!==calZone)zone=given;
   if(!zone){const fromLoc=zoneFromLocation(e.location,cities);if(fromLoc&&validZone(fromLoc))zone=fromLoc}
   if(!zone&&given&&validZone(given))zone=given;
+  // A video call or an event with no place happens wherever you are that day, so the app shows it
+  // on the clock of that day's in-person events. Events saved from Paper Calendar always have a place.
+  const loc=(e.location||'').trim();
+  const floating=!saved&&(!!e.hangoutLink||!!e.conferenceData?.entryPoints?.length||!loc||/https?:\/\/|zoom\.us|teams\.microsoft|meet\.google|webex|^(zoom|teams|google meet|meet|skype|online|virtual|video call|phone|call)\b/i.test(loc));
+  if(floating)a.floating=true;
   if(zone)return {...a,start,end,z:zone};
   const offset=e.start.dateTime.match(/([+-])(\d{2}):(\d{2})$/);
   const offsetMinutes=offset?(offset[1]==='-'?-1:1)*(Number(offset[2])*60+Number(offset[3])):0;

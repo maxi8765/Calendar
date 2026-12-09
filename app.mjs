@@ -27,6 +27,17 @@ const dayFmt=new Intl.DateTimeFormat('en-AU',{weekday:'short',day:'numeric',mont
 const format=(d,f=dateFmt)=>f.format(new Date(d+'T12:00Z'));
 const span=(a,b)=>hm(a)+'–'+hm(b);
 const deviceZone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone;
+// Where you are on a date: the zone most of that day's in-person events use (sessions, hotel stays,
+// flights, events saved here with a city). With none, the phone's own zone.
+function dayZone(rows,d){
+ const n={};const count=z=>{if(z&&validZone(z))n[z]=(n[z]||0)+1};
+ for(const e of rows){
+  if(e.floating)continue;
+  if(e.date){if(d>=e.date&&d<(e.endDate||add(e.date,1)))count(e.placeZ||(e.date===d?e.z:''))}
+  else if(e.z&&view(e,d,'UTC'))count(e.z);
+ }
+ return Object.entries(n).sort((x,y)=>y[1]-x[1])[0]?.[0]||deviceZone();
+}
 const nowMinutes=()=>min(parts(Date.now(),deviceZone()).time);
 const monthFmt=new Intl.DateTimeFormat('en-AU',{month:'long',year:'numeric',timeZone:'UTC'});
 function iconButton(src,label,cb){const b=button('',cb,'mini-nav');b.setAttribute('aria-label',label);const i=el('img','control-icon');i.src=src;i.alt='';b.append(i);return b}
@@ -78,7 +89,7 @@ function render(){
   headings.append(head);allDay.append(band);grid.append(column);
   if(d===now()){head.classList.add('today');const line=el('div','now-line');line.style.top=(100*nowMinutes()/1440)+'%';column.append(line)}
   let entries;
-  try{entries=rows.map(e=>view(e,d,'UTC')).filter(Boolean).sort((a,b)=>a.a-b.a||b.b-a.b)}
+  try{const dz=dayZone(rows,d);entries=rows.map(e=>e.floating?view({...e,z:undefined,offsetMinutes:undefined},d,dz):view(e,d,'UTC')).filter(Boolean).sort((a,b)=>a.a-b.a||b.b-a.b)}
   catch{column.append(el('p','sub','This date has no usable local clock.'));continue}
   column.dataset.date=d;
   let group=[], ends=[];
@@ -381,7 +392,7 @@ async function syncWeek(){
  const keep=monday, epoch=syncEpoch, ids=[...state.selected];if(!ids.length){syncMessage='Choose at least one calendar.';render();return}
  syncing=true;syncMessage='Refreshing calendar events…';render();
  try{
-  const q={timeMin:add(keep,-1)+'T00:00:00Z',timeMax:add(keep,8)+'T00:00:00Z',singleEvents:true,maxResults:2500,fields:'nextPageToken,items(id,iCalUID,originalStartTime,start,end,status,extendedProperties/private,attendees(self,responseStatus),summary,location,transparency,htmlLink)'};
+  const q={timeMin:add(keep,-1)+'T00:00:00Z',timeMax:add(keep,8)+'T00:00:00Z',singleEvents:true,maxResults:2500,fields:'nextPageToken,items(id,iCalUID,originalStartTime,start,end,status,extendedProperties/private,attendees(self,responseStatus),summary,location,hangoutLink,conferenceData/entryPoints/entryPointType,transparency,htmlLink)'};
   const unique=new Map();for(let i=0;i<ids.length;i+=4){const batch=await Promise.all(ids.slice(i,i+4).map(async id=>({id,events:await getAll('calendars/'+encodeURIComponent(id)+'/events',q)})));if(epoch!==syncEpoch)return;
    for(const {id,events} of batch){const c=state.calendars.find(x=>x.id===id),p=c?.primary;for(const e of events){const row=googleEvent(e,id,p,c?.tz,cities);if(row&&(!unique.has(row.id)||p))unique.set(row.id,row)}}}
   if(epoch!==syncEpoch)return;
