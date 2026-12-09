@@ -11,7 +11,7 @@ const base={demo:true,events:[],clientId:'',cache:{},calendars:[],selected:[],wr
 const state={...base,...saved};
 // Google OAuth client IDs identify a browser app; they are not client secrets.
 const now=()=>parts(Date.now(),Intl.DateTimeFormat().resolvedOptions().timeZone).date;
-let focus=now(), monday=week(focus), miniMonth=focus.slice(0,7), token='', expires=0, writeGranted=false, writing=false, pendingWrite=state.pendingWrite, syncing=false, syncEpoch=0, session={connected:false,email:'',write:false}, installPrompt, syncMessage='';
+let focus=(()=>{try{const f=sessionStorage.getItem('pc-focus');return /^\d{4}-\d{2}-\d{2}$/.test(f||'')?f:now()}catch{return now()}})(), monday=week(focus), miniMonth=focus.slice(0,7), token='', expires=0, writeGranted=false, writing=false, pendingWrite=state.pendingWrite, syncing=false, syncEpoch=0, session={connected:false,email:'',write:false}, installPrompt, syncMessage='';
 document.documentElement.dataset.density='compact';
 const dates=()=>$('#calendarView').value==='day'?[focus]:Array.from({length:7},(_,i)=>add(monday,i));
 const persist=()=>{try{localStorage.setItem(key,JSON.stringify(state));return true}catch{syncMessage='Device storage is full or disabled; new changes won’t survive a reload.';return false}};
@@ -82,7 +82,7 @@ function render(){
  for(const d of ds){
   const head=el('div','dayhead'), band=el('div','all-cell'), column=el('div','time-column');
   const weekday=new Intl.DateTimeFormat('en-AU',{weekday:'short',timeZone:'UTC'});
-  const dateButton=button(String(Number(d.slice(-2))),()=>{$('#calendarView').value='day';setFocus(d)},'date-number');
+  const dateButton=button(String(Number(d.slice(-2))),()=>{$('#calendarView').value='day';state.view='day';persist();setFocus(d)},'date-number');
   dateButton.setAttribute('aria-label','Show '+format(d,dayFmt));
   if(d===now())dateButton.setAttribute('aria-current','date');
   head.append(el('span','weekday',format(d,weekday)),dateButton);
@@ -128,6 +128,7 @@ function render(){
  renderMini(ds);showSync();
  const vt=$('#viewToggle'),dv=$('#calendarView').value==='day';vt.dataset.view=dv?'day':'week';vt.setAttribute('aria-label',dv?'Day view. Switch to week':'Week view. Switch to day');
  $('#today').dataset.day=String(Number(now().slice(-2)));
+ $('#prev').setAttribute('aria-label',dv?'Previous day':'Previous week');$('#next').setAttribute('aria-label',dv?'Next day':'Next week');
  fitHeader()
 }
 // On a phone the header must fit on one row. A larger phone font setting enlarges the text,
@@ -138,11 +139,12 @@ function fitHeader(){
  for(let s=1;top.scrollWidth>top.clientWidth+1&&s>0.55;){s=Math.round((s-0.05)*100)/100;top.style.setProperty('--hs',String(s))}
 }
 window.addEventListener('resize',()=>fitHeader());
-function setFocus(d){if(!d)return;focus=d;miniMonth=d.slice(0,7);const w=week(d),changed=w!==monday;monday=w;render();if(changed&&session.connected)syncWeek()}
+function setFocus(d){if(!d)return;focus=d;try{sessionStorage.setItem('pc-focus',d)}catch{}miniMonth=d.slice(0,7);const w=week(d),changed=w!==monday;monday=w;render();if(changed&&session.connected)syncWeek()}
 const err=(form,msg)=>{form.querySelector('[data-error]').textContent=msg};
 document.querySelectorAll('dialog .close').forEach(x=>x.onclick=()=>x.closest('dialog').close());
 const periodLength=()=>$('#calendarView').value==='day'?1:7;
-$('#calendarView').onchange=render;
+if(state.view==='day')$('#calendarView').value='day';
+$('#calendarView').onchange=()=>{state.view=$('#calendarView').value;persist();render()};
 $('#prev').onclick=()=>setFocus(add(focus,-periodLength()));$('#next').onclick=()=>setFocus(add(focus,periodLength()));$('#today').onclick=()=>setFocus(now());$('#jump').onchange=e=>setFocus(e.target.value);
 const ef=$('#eventForm'), f=ef.elements;let editId;
 const canWrite=()=>session.connected&&session.write;
