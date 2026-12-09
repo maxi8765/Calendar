@@ -169,3 +169,10 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
   #newEvent { grid-column: 7; display: inline-grid; background-image: url("./assets/calendar/icons/add.svg"); }
   #syncOpen .wide { display: none; }
 }
+
+/* Smaller date circle on phones to give the calendar more room */
+@media (max-width: 700px) {
+  .days .date-number, .days:not(.single-day) .date-number { width: 28px; height: 28px; min-width: 28px; min-height: 28px; font-size: 15px; }
+  .dayhead { padding: 4px 0 4px !important; }
+  .weekday { margin-bottom: 1px; }
+}
