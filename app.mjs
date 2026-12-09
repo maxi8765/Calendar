@@ -10,9 +10,8 @@ let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
 const base={demo:true,events:[],clientId:'',cache:{},calendars:[],selected:[],writePreferred:false,writeTarget:"",pendingWrite:null};
 const state={...base,...saved};
 // Google OAuth client IDs identify a browser app; they are not client secrets.
-state.clientId ||= '688501810382-rfjlp3nu1tgpqflo2usequiblsfoojj0.apps.googleusercontent.com';
 const now=()=>parts(Date.now(),Intl.DateTimeFormat().resolvedOptions().timeZone).date;
-let focus=now(), monday=week(focus), miniMonth=focus.slice(0,7), token='', expires=0, writeGranted=false, writing=false, pendingWrite=state.pendingWrite, syncing=false, syncEpoch=0, gis, installPrompt, syncMessage='';
+let focus=now(), monday=week(focus), miniMonth=focus.slice(0,7), token='', expires=0, writeGranted=false, writing=false, pendingWrite=state.pendingWrite, syncing=false, syncEpoch=0, session={connected:false,email:'',write:false}, installPrompt, syncMessage='';
 const density=$('#density');
 density.value=state.density==='standard'?'standard':'compact';
 document.documentElement.dataset.density=density.value;
@@ -132,14 +131,14 @@ function fitHeader(){
  for(let s=1;top.scrollWidth>top.clientWidth+1&&s>0.55;){s=Math.round((s-0.05)*100)/100;top.style.setProperty('--hs',String(s))}
 }
 window.addEventListener('resize',()=>fitHeader());
-function setFocus(d){if(!d)return;focus=d;miniMonth=d.slice(0,7);const w=week(d),changed=w!==monday;monday=w;render();if(changed&&isAuth())syncWeek()}
+function setFocus(d){if(!d)return;focus=d;miniMonth=d.slice(0,7);const w=week(d),changed=w!==monday;monday=w;render();if(changed&&session.connected)syncWeek()}
 const err=(form,msg)=>{form.querySelector('[data-error]').textContent=msg};
 document.querySelectorAll('dialog .close').forEach(x=>x.onclick=()=>x.closest('dialog').close());
 const periodLength=()=>$('#calendarView').value==='day'?1:7;
 $('#calendarView').onchange=render;
 $('#prev').onclick=()=>setFocus(add(focus,-periodLength()));$('#next').onclick=()=>setFocus(add(focus,periodLength()));$('#today').onclick=()=>setFocus(now());$('#jump').onchange=e=>setFocus(e.target.value);
 const ef=$('#eventForm'), f=ef.elements;let editId;
-const canWrite=()=>isAuth()&&writeGranted;
+const canWrite=()=>session.connected&&session.write;
 const writable=()=>state.calendars.filter(c=>c.canWrite);
 function eventButtons(){
  const enabled=canWrite()&&writable().length>0;
@@ -149,10 +148,10 @@ function eventButtons(){
  if(writable().some(c=>c.id===value))target.value=value;
  else if(writable().find(c=>c.primary))target.value=writable().find(c=>c.primary).id;
  $('#saveTargetLabel').hidden=!enabled;
- $('#saveEvent').textContent=enabled?'Save to Google':canWrite()?'Choose a writable calendar':'Enable Google saves';
+ $('#saveEvent').textContent=enabled?'Save to Google':canWrite()?'Choose a writable calendar':'Connect Google to save';
  $('#localSave').hidden=false;
  $('#toGoogle').hidden=enabled;
- if(editGoogle){$('#saveTargetLabel').hidden=true;$('#localSave').hidden=true;$('#toGoogle').hidden=true;$('#saveEvent').textContent=canWrite()?'Save changes':'Enable Google saves'}
+ if(editGoogle){$('#saveTargetLabel').hidden=true;$('#localSave').hidden=true;$('#toGoogle').hidden=true;$('#saveEvent').textContent=canWrite()?'Save changes':'Connect Google to save'}
  for(const x of [$('#saveEvent'),$('#localSave'),$('#toGoogle'),target])x.disabled=writing;
 }
 let editGoogle=null;
@@ -177,11 +176,8 @@ $('#localSave').onclick=saveLocal;
 ef.onsubmit=async e=>{
  e.preventDefault();
  if(writing)return;
- if(!canWrite()){
-  if(!state.clientId){err(ef,'Configure Google Calendar in the Google Calendar panel first.');return}
-  try{await loadGoogle();connectGoogle(true)}catch(x){err(ef,x.message)}
-  return
- }
+ if(!canWrite()){err(ef,'Connect Google first: open the Google panel and select Connect Google.');return}
+ if(!await ensureToken()){err(ef,syncMessage||'Google needs you to connect again.');return}
  if(editGoogle){
   let data;try{data=eventData()}catch(x){err(ef,x.message);return}
   writing=true;eventButtons();err(ef,'');
@@ -237,10 +233,10 @@ const calZone=id=>state.calendars.find(c=>c.id===id)?.tz||'';
 const wholeDay=e=>e.source!=='Google'||Math.round((e.end-e.start)/60000)===e.b-e.a;
 const movable=e=>!e.all&&(e.source==='Flat Calendar'||(e.source==='Google'&&!!e.gid&&wholeDay(e)&&!!state.calendars.find(c=>c.id===e.calendar)?.canWrite));
 function flash(message){const s=$('#savedStatus');s.textContent=message;setTimeout(()=>{if(s.textContent===message)s.textContent=''},9000)}
-function gcall(path,opt={}){return fetch('https://www.googleapis.com/calendar/v3/'+path,{...opt,cache:'no-store',referrerPolicy:'no-referrer',headers:{Authorization:'Bearer '+token,...(opt.body?{'Content-Type':'application/json'}:{})},signal:AbortSignal.timeout(15000)})}
+async function gcall(path,opt={}){if(!await ensureToken())throw Error(syncMessage||'Connect Google again.');return fetch('https://www.googleapis.com/calendar/v3/'+path,{...opt,cache:'no-store',referrerPolicy:'no-referrer',headers:{Authorization:'Bearer '+token,...(opt.body?{'Content-Type':'application/json'}:{})},signal:AbortSignal.timeout(15000)})}
 function cacheRows(fn){for(const k of Object.keys(state.cache))state.cache[k].events=fn(state.cache[k].events)}
 async function updateGoogle(e,{title,start,end,z}){
- if(!canWrite())throw Error('Enable Google saves in the Google Calendar panel to change Google events.');
+ if(!canWrite())throw Error('Connect Google in the Google panel to change Google events.');
  const cal=state.calendars.find(c=>c.id===e.calendar);
  if(!cal?.canWrite)throw Error('You can’t change events in '+(cal?.name||'this calendar')+'.');
  const body=googlePatch({title,start,end,z});
@@ -257,7 +253,7 @@ async function updateGoogle(e,{title,start,end,z}){
  }catch(x){state.cache=JSON.parse(before);render();throw x}
 }
 async function deleteGoogle(e){
- if(!canWrite())throw Error('Enable Google saves in the Google Calendar panel to delete Google events.');
+ if(!canWrite())throw Error('Connect Google in the Google panel to delete Google events.');
  const cal=state.calendars.find(c=>c.id===e.calendar);
  const r=await gcall('calendars/'+encodeURIComponent(cal.id)+'/events/'+encodeURIComponent(e.gid),{method:'DELETE'});
  if(r.status===401){token='';expires=0}
@@ -335,85 +331,93 @@ $('#days').addEventListener('touchcancel',()=>{swipe=null;swipeMove(0)});
 window.addEventListener('pointercancel',ev=>endDrag(ev,true));
 window.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&drag)endDrag(ev,true)});
 window.addEventListener('contextmenu',ev=>{if(drag)ev.preventDefault()});
-const scope='https://www.googleapis.com/auth/calendar.readonly';
-const writeScope='https://www.googleapis.com/auth/calendar.events';
-function loadGoogle(){if(window.google?.accounts?.oauth2)return Promise.resolve();if(!gis)gis=new Promise((resolve,reject)=>{const script=el('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=resolve;script.onerror=()=>{script.remove();gis=null;reject(Error('Google sign-in couldn’t load. Try again online.'))};document.head.append(script)});return gis}
+// Google sign-in runs through this site's /auth service, which keeps people connected.
+// The app asks it for a fresh access token whenever the current one is missing or about to expire.
+async function getToken(){
+ try{
+  const r=await fetch('/auth/token',{method:'POST',credentials:'same-origin',cache:'no-store'});
+  if(r.status===401){session={connected:false,email:'',write:false};token='';expires=0;writeGranted=false;return false}
+  if(!r.ok)throw Error(r.status===503?'Google sign-in isn’t set up on this site yet.':'Google is unavailable right now. Try again soon.');
+  const j=await r.json();token=j.access_token;expires=Date.now()+j.expires_in*1000-60000;writeGranted=!!j.write;
+  session={connected:true,email:j.email||'',write:!!j.write};return true
+ }catch(e){syncMessage=e instanceof TypeError?'Offline. Showing saved events.':e.message;return false}
+}
+const ensureToken=async()=>isAuth()||getToken();
+function connectGoogle(){location.href='/auth/start'}
+async function loadCalendars(){
+ const prior=state.calendars, previousSelection=state.selected, epoch=syncEpoch;
+ syncMessage='Loading calendar list…';syncing=true;showSync();
+ try{const items=await getAll('users/me/calendarList',{maxResults:250,fields:'nextPageToken,items(id,summary,summaryOverride,primary,accessRole,selected,timeZone)'});
+  if(epoch!==syncEpoch)return;
+  state.calendars=items.filter(x=>x.accessRole!=='freeBusyReader'&&x.id).map(x=>({id:x.id,name:x.summaryOverride||x.summary||'Calendar',primary:x.primary===true,default:x.selected===true,canWrite:x.accessRole==='owner'||x.accessRole==='writer',tz:x.timeZone}));
+  const same=prior.find(x=>x.primary)?.id===state.calendars.find(x=>x.primary)?.id&&prior.some(x=>x.primary);
+  state.selected=state.calendars.filter(x=>same?previousSelection.includes(x.id):x.primary).map(x=>x.id);
+  if(!same){state.cache={};state.writeTarget='';}
+  state.demo=false;syncMessage='';syncing=false;persist();syncWeek();if($('#event').open)eventButtons()
+ }catch(e){if(epoch!==syncEpoch)return;syncing=false;syncMessage=e.message;render()}
+}
 function showSync(){
  const force=$('#forceSync');
  force.disabled=syncing;
  force.textContent=syncing?'Syncing…':'Force sync';
- const c=$('#connect');c.disabled=!state.clientId||!window.google?.accounts?.oauth2||syncing;
- c.textContent=isAuth()?'Reconnect Google':'Connect Google';
- const en=$('#enableWrite');en.hidden=canWrite();en.disabled=!state.clientId||!window.google?.accounts?.oauth2||syncing||writing;$('#refresh').disabled=!isAuth()||syncing;
- $('#disconnect').disabled=(!pendingWrite&&!isAuth()&&!state.calendars.length&&!Object.keys(state.cache).length);
- $('#syncState').textContent=syncMessage||(isAuth()?(writeGranted?'Connected for this session. Google saves enabled.':'Connected for this session. Read only.'):Object.keys(state.cache).length?'Offline snapshot. Reconnect to refresh.':'Not connected.');
- const pane=$('#calendars');pane.replaceChildren();for(const cal of state.calendars){const label=el('label','check'),i=el('input');i.type='checkbox';i.checked=state.selected.includes(cal.id);i.disabled=syncing||!isAuth();label.append(i,document.createTextNode(cal.name));pane.append(label);
+ const c=$('#connect');c.disabled=syncing;
+ c.textContent=session.connected?'Use a different Google account':'Connect Google';
+ $('#refresh').disabled=!session.connected||syncing;
+ $('#disconnect').disabled=(!pendingWrite&&!session.connected&&!state.calendars.length&&!Object.keys(state.cache).length);
+ $('#syncState').textContent=syncMessage||(session.connected?'Connected as '+(session.email||'your Google account')+'. You stay connected on this device'+(session.write?'':', read only')+'.':Object.keys(state.cache).length?'Saved events shown. Connect Google to refresh.':'Not connected.');
+ const pane=$('#calendars');pane.replaceChildren();for(const cal of state.calendars){const label=el('label','check'),i=el('input');i.type='checkbox';i.checked=state.selected.includes(cal.id);i.disabled=syncing||!session.connected;label.append(i,document.createTextNode(cal.name));pane.append(label);
   i.onchange=()=>{state.selected=state.selected.filter(x=>x!==cal.id);if(i.checked)state.selected.push(cal.id);state.cache={};persist();syncWeek()};
  }
 }
-function openSync(){ $('#clientId').value=state.clientId;$('#origin').textContent=location.origin;$('#setup').open=!state.clientId;$('#sync').showModal();if(state.clientId)loadGoogle().then(showSync).catch(e=>{syncMessage=e.message;showSync()});showSync() }
+function openSync(){$('#sync').showModal();showSync()}
 $('#syncOpen').onclick=openSync;
-$('#saveClient').onclick=()=>{const id=$('#clientId').value.trim();if(!/^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(id)){syncMessage='Enter a Google OAuth web client ID. Do not enter a secret.';return showSync()}
- if(state.clientId&&id!==state.clientId)clearGoogle();state.clientId=id;persist();syncMessage='Client ID saved. Loading Google sign-in…';showSync();loadGoogle().then(()=>{syncMessage='Ready. Select Connect Google.';showSync()}).catch(e=>{syncMessage=e.message;showSync()})};
-async function getAll(path,q={},auth=token){
- const out=[];let page,count=0;
+async function getAll(path,q={}){
+ if(!await ensureToken())throw Error(syncMessage||'Connect Google again.');
+ const out=[];let page,count=0,retried=false,auth=token;
  do{if(++count>40)throw Error('Too many calendar pages. Select fewer calendars or try a different week.');
  const u=new URL('https://www.googleapis.com/calendar/v3/'+path);Object.entries({...q,...(page?{pageToken:page}:{})}).forEach(([k,v])=>u.searchParams.set(k,v));
  const r=await fetch(u,{headers:{Authorization:'Bearer '+auth},cache:'no-store',referrerPolicy:'no-referrer'});
- if(r.status===401&&auth===token){token='';expires=0}
+ if(r.status===401&&!retried){retried=true;token='';expires=0;if(await getToken()){auth=token;count--;continue}}
  if(!r.ok)throw await calendarError(r, path==='users/me/calendarList'?'Load calendar list':'Load events', r.status===401?'Reconnect to Google.':'');
  const json=await r.json();out.push(...(json.items||[]));page=json.nextPageToken;
  }while(page);
  return out
 }
-function connectGoogle(enableWrite){
- if(!state.clientId||!window.google?.accounts?.oauth2)return;
- const epoch=++syncEpoch;syncMessage='Waiting for Google consent…';showSync();
- try{const client=google.accounts.oauth2.initTokenClient({client_id:state.clientId,scope:enableWrite?scope+' '+writeScope:scope,include_granted_scopes:false,error_callback:()=>{if(epoch!==syncEpoch)return;syncMessage='Google sign-in didn’t finish. Check popup permissions or try again.';showSync()},
-  callback:async response=>{if(epoch!==syncEpoch)return;if(response.error||!response.access_token||!google.accounts.oauth2.hasGrantedAllScopes(response,scope)){syncMessage='Google Calendar access wasn’t granted.';if($('#event').open)err(ef,syncMessage);return showSync()}
-  const prior=state.calendars, previousSelection=state.selected; const auth=response.access_token;
-  token=auth;writeGranted=google.accounts.oauth2.hasGrantedAllScopes(response,writeScope);
-  if(writeGranted)state.writePreferred=true;
-  expires=Date.now()+Number(response.expires_in)*1000-30000;
-  syncMessage='Loading calendar list…';syncing=true;showSync();
-  try{const items=await getAll('users/me/calendarList',{maxResults:250,fields:'nextPageToken,items(id,summary,summaryOverride,primary,accessRole,selected,timeZone)'},auth);
-   if(epoch!==syncEpoch)return;
-   state.calendars=items.filter(x=>x.accessRole!=='freeBusyReader'&&x.id).map(x=>({id:x.id,name:x.summaryOverride||x.summary||'Calendar',primary:x.primary===true,default:x.selected===true,canWrite:x.accessRole==='owner'||x.accessRole==='writer',tz:x.timeZone}));
-   const same=prior.find(x=>x.primary)?.id===state.calendars.find(x=>x.primary)?.id&&prior.some(x=>x.primary);
-   state.selected=state.calendars.filter(x=>same?previousSelection.includes(x.id):x.primary).map(x=>x.id);
-   if(!same){state.cache={};state.writeTarget='';}
-   state.demo=false;syncing=false;persist();syncWeek();if($('#event').open)eventButtons()
-  }catch(e){if(epoch!==syncEpoch)return;syncing=false;token='';syncMessage=e.message;render()}
- }});client.requestAccessToken({prompt:'select_account'})}catch{syncMessage='Google sign-in couldn’t start. Check the configured client ID and origin.';showSync()}
-}
-$('#connect').onclick=()=>connectGoogle(state.writePreferred);
-$('#enableWrite').onclick=()=>connectGoogle(true);
+$('#connect').onclick=connectGoogle;
 async function syncWeek(){
- if(!isAuth()||syncing)return;
- const keep=monday, epoch=syncEpoch, auth=token, ids=[...state.selected];if(!ids.length){syncMessage='Choose at least one calendar.';render();return}
+ if(syncing||!session.connected)return;
+ if(!await ensureToken()){render();return}
+ const keep=monday, epoch=syncEpoch, ids=[...state.selected];if(!ids.length){syncMessage='Choose at least one calendar.';render();return}
  syncing=true;syncMessage='Refreshing calendar events…';render();
  try{
   const q={timeMin:add(keep,-1)+'T00:00:00Z',timeMax:add(keep,8)+'T00:00:00Z',singleEvents:true,maxResults:2500,fields:'nextPageToken,items(id,iCalUID,originalStartTime,start,end,status,extendedProperties/private,attendees(self,responseStatus),summary,transparency,htmlLink)'};
-  const unique=new Map();for(let i=0;i<ids.length;i+=4){const batch=await Promise.all(ids.slice(i,i+4).map(async id=>({id,events:await getAll('calendars/'+encodeURIComponent(id)+'/events',q,auth)})));if(epoch!==syncEpoch)return;
+  const unique=new Map();for(let i=0;i<ids.length;i+=4){const batch=await Promise.all(ids.slice(i,i+4).map(async id=>({id,events:await getAll('calendars/'+encodeURIComponent(id)+'/events',q)})));if(epoch!==syncEpoch)return;
    for(const {id,events} of batch){const p=state.calendars.find(x=>x.id===id)?.primary;for(const e of events){const row=googleEvent(e,id,p);if(row&&(!unique.has(row.id)||p))unique.set(row.id,row)}}}
   if(epoch!==syncEpoch)return;
   state.cache[keep]={checked:Date.now(),events:[...unique.values()]};
   for(const k of Object.keys(state.cache).sort((a,b)=>state.cache[b].checked-state.cache[a].checked).slice(16))delete state.cache[k];
   syncMessage='';persist()
  }catch(e){if(epoch!==syncEpoch)return;syncMessage=e.message+' Existing week snapshots were kept.'}
- finally{if(epoch===syncEpoch){syncing=false;render();if(monday!==keep&&isAuth())syncWeek()}}
+ finally{if(epoch===syncEpoch){syncing=false;render();if(monday!==keep&&session.connected)syncWeek()}}
 }
-function clearGoogle(){syncEpoch++;syncing=false;token='';expires=0;writeGranted=false;state.writePreferred=false;state.writeTarget='';state.cache={};state.calendars=[];state.selected=[];syncMessage='Google snapshots cleared from this device. Google Calendar was not changed.';persist();render()}
-$('#disconnect').onclick=()=>{if(writing)return;if(pendingWrite&&!confirm('One Google save is unconfirmed. Clearing local data will forget that save. Continue?'))return;pendingWrite=null;state.pendingWrite=null;clearGoogle()};$('#refresh').onclick=syncWeek;
+function clearGoogle(){syncEpoch++;syncing=false;token='';expires=0;writeGranted=false;state.writePreferred=false;state.writeTarget='';state.cache={};state.calendars=[];state.selected=[];syncMessage='Disconnected. Google Calendar itself was not changed.';persist();render()}
+$('#disconnect').onclick=async()=>{if(writing)return;if(pendingWrite&&!confirm('One Google save is unconfirmed. Disconnecting will forget that save. Continue?'))return;pendingWrite=null;state.pendingWrite=null;try{await fetch('/auth/logout',{method:'POST',credentials:'same-origin'})}catch{}session={connected:false,email:'',write:false};clearGoogle()};$('#refresh').onclick=syncWeek;
 $('#forceSync').onclick=async()=>{
- if(!isAuth()||!state.selected.length){openSync();return}
+ if(!session.connected||!state.selected.length){openSync();return}
  await syncWeek();
  $('#savedStatus').textContent=syncMessage;
 };
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&isAuth()&&Date.now()-(cache()?.checked||0)>120000)syncWeek()});
-setInterval(()=>{if(!document.hidden&&isAuth())syncWeek();else if(!isAuth()&&!document.hidden)render()},300000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session.connected&&Date.now()-(cache()?.checked||0)>120000)syncWeek()});
+setInterval(()=>{if(!document.hidden&&session.connected)syncWeek()},300000);
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('#install').hidden=false});
 $('#install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$('#install').hidden=true}};
 window.addEventListener('appinstalled',()=>{$('#install').hidden=true});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 render();
+(async()=>{
+ const back=new URLSearchParams(location.search).get('google');
+ if(back){history.replaceState(null,'',location.pathname);if(back!=='connected')syncMessage=back==='cancelled'?'Google sign-in was cancelled.':'Google sign-in didn’t finish. Try again.'}
+ if(await getToken()){if(back==='connected'||!state.calendars.length)await loadCalendars();else syncWeek()}
+ else if(back&&back!=='connected')openSync();
+ render();
+})();
