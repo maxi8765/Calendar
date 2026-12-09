@@ -54,6 +54,16 @@ export function zoneFromLocation(loc,cities={}){
   }
   return best;
 }
+// For a flight between time zones, find the destination from the title, as you'd write
+// "arrive Quito 15:45" in a diary. Titles look like "Flight to Lima (LA 2014)" or "Flight LA2382: Lima to Quito".
+export function arrivalPlace(summary,cities={}){
+  if(!/\bflight\b/i.test(summary||''))return null;
+  const m=summary.match(/\bto\s+([^()\-–,:|]+?)(?:\s*[(\-–,:|]|$)/gi);
+  if(!m)return null;
+  const name=m[m.length-1].replace(/^to\s+/i,'').replace(/[\s(\-–,:|]+$/,'').trim();
+  const z=zoneFromLocation(name,cities);
+  return z?{name,z}:null;
+}
 export function googleEvent(e,cal,primary,calZone='',cities={}){
   if(e.status==='cancelled'||e.attendees?.some(a=>a.self&&a.responseStatus==='declined'))return null;
   const id=(e.iCalUID||cal+':'+e.id)+'|'+(e.originalStartTime?.dateTime||e.originalStartTime?.date||e.start?.dateTime||e.start?.date);
@@ -75,7 +85,7 @@ export function googleEvent(e,cal,primary,calZone='',cities={}){
   const loc=(e.location||'').trim();
   const floating=!saved&&(!!e.hangoutLink||!!e.conferenceData?.entryPoints?.length||!loc||/https?:\/\/|zoom\.us|teams\.microsoft|meet\.google|webex|^(zoom|teams|google meet|meet|skype|online|virtual|video call|phone|call)\b/i.test(loc));
   if(floating)a.floating=true;
-  if(zone)return {...a,start,end,z:zone};
+  if(zone){const arr=floating?null:arrivalPlace(e.summary,cities);return {...a,start,end,z:zone,...(arr&&arr.z!==zone?{arr}:{})}}
   const offset=e.start.dateTime.match(/([+-])(\d{2}):(\d{2})$/);
   const offsetMinutes=offset?(offset[1]==='-'?-1:1)*(Number(offset[2])*60+Number(offset[3])):0;
   return {...a,start,end,offsetMinutes};

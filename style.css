@@ -147,3 +147,5 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
   .clock.axis { padding-right: 4px; }
   .week-head .axis { font-size: 0; }
 }
+
+.time-column .row .arrives { display: block; font-size: 11px; opacity: .85; }

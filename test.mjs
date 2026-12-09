@@ -77,7 +77,7 @@ test('Dragging an event with only a UTC offset shifts it by the same amount',()=
  assert.equal(m.start,Date.parse('2026-12-09T09:30:00+10:00'));assert.equal(m.end,Date.parse('2026-12-09T11:00:00+10:00'));
  assert.equal(googlePatch({title:'X',start:m.start,end:m.end}).start.timeZone,undefined);
 });
-import {zoneFromLocation} from './core.mjs';
+import {zoneFromLocation,arrivalPlace} from './core.mjs';
 test('A Gmail flight stamped with the home calendar zone shows at the airport local time',()=>{
  const e={id:'f1',iCalUID:'f1',summary:'Flight to Lima (LA 2014)',location:'Cusco CUZ',start:{dateTime:'2026-12-09T01:05:00+10:00',timeZone:'Australia/Brisbane'},end:{dateTime:'2026-12-09T02:40:00+10:00',timeZone:'Australia/Brisbane'}};
  const row=googleEvent(e,'me',true,'Australia/Brisbane',{Cusco:'America/Lima'});
@@ -116,4 +116,16 @@ test('A video call from London is marked as floating; a flight is not',()=>{
  assert.equal(googleEvent(flight,'me',true,'Australia/Brisbane').floating,undefined);
  const stay={id:'s',summary:'Stay',location:'Hotel La Basílica Quito',start:{date:'2026-12-09'},end:{date:'2026-12-10'}};
  assert.equal(googleEvent(stay,'me',true,'Australia/Brisbane',{Quito:'America/Guayaquil'}).placeZ,'America/Guayaquil');
+});
+
+test('Flight titles give the arrival city',()=>{
+ const c={Quito:'America/Guayaquil',Lima:'America/Lima'};
+ assert.deepEqual(arrivalPlace('Flight to Quito (LA 2382)',c),{name:'Quito',z:'America/Guayaquil'});
+ assert.deepEqual(arrivalPlace('Flight LA2382: Lima to Quito',c),{name:'Quito',z:'America/Guayaquil'});
+ assert.equal(arrivalPlace('Drive to Quito',c),null);
+ const e={id:'p',summary:'Flight to Panama City (CM 123)',location:'Lima LIM',start:{dateTime:'2026-12-10T13:20:00-05:00',timeZone:'Australia/Brisbane'},end:{dateTime:'2026-12-10T16:45:00-05:00',timeZone:'Australia/Brisbane'}};
+ const row=googleEvent(e,'me',true,'Australia/Brisbane',c);
+ assert.equal(row.z,'America/Lima');assert.equal(row.arr.z,'America/Panama');assert.equal(parts(row.end,row.arr.z).time,'16:45');
+ const same=googleEvent({...e,summary:'Flight to Lima (LA 2014)',location:'Cusco CUZ'},'me',true,'Australia/Brisbane',c);
+ assert.equal(same.arr,undefined);
 });
