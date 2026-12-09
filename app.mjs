@@ -416,7 +416,10 @@ setInterval(()=>{if(!document.hidden&&session.connected)syncWeek()},300000);
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('#install').hidden=false});
 $('#install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$('#install').hidden=true}};
 window.addEventListener('appinstalled',()=>{$('#install').hidden=true});
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+// When a new version of the app is deployed, its service worker takes over; reload once so the page runs the new code.
+if('serviceWorker'in navigator){const hadController=!!navigator.serviceWorker.controller;let reloaded=false;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController&&!reloaded&&!drag&&!document.querySelector('dialog[open]')){reloaded=true;location.reload()}});
+ navigator.serviceWorker.register('./sw.js').then(r=>{setInterval(()=>r.update().catch(()=>{}),3600000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})}
 render();
 (async()=>{
  const back=new URLSearchParams(location.search).get('google');
