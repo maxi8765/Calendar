@@ -125,12 +125,18 @@ async function token(req, env, url) {
   if (!user) return json({ error: 'not_connected' }, 401);
   const write = (user.scopes || '').split(' ').includes(WRITE_SCOPE);
   const now = Date.now();
+  // If the client secret has changed, the stored login can't be unlocked. Forget it so the person reconnects.
+  let refresh;
+  try { refresh = await open(env, user.refresh_enc); } catch {
+    await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE sub = ?').bind(user.sub), env.DB.prepare('DELETE FROM users WHERE sub = ?').bind(user.sub)]);
+    return json({ error: 'not_connected' }, 401, { 'Set-Cookie': setCookie(SESSION_COOKIE, '', 0) });
+  }
   if (user.access_enc && user.access_exp - now > 120000)
     return json({ access_token: await open(env, user.access_enc), expires_in: Math.floor((user.access_exp - now) / 1000), email: user.email, write });
   const r = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, refresh_token: await open(env, user.refresh_enc), grant_type: 'refresh_token' }),
+    body: new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, refresh_token: refresh, grant_type: 'refresh_token' }),
   });
   if (!r.ok) {
     // invalid_grant means the person removed access in their Google account, or the token expired.
