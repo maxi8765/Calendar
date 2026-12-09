@@ -179,3 +179,6 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 
 .tiny-link { margin: 4px 0 0; text-align: center; font-size: 10px; line-height: 1; }
 .tiny-link a { color: #9aa0a6; text-decoration: none; }
+
+/* Day view: the date is in the header already, so hide the repeated day heading */
+.days.single-day .week-head { display: none; }
