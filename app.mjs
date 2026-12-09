@@ -69,7 +69,7 @@ function render(){
  const narrow=narrowMq.matches, sameMonth=!dayView&&ds[0].slice(0,7)===ds[6].slice(0,7);
  $('#range').textContent=narrow?(dayView?format(focus,dayFmt):(sameMonth?Number(ds[0].slice(8))+'–'+format(ds[6]):format(ds[0])+'–'+format(ds[6]))):dayView?format(focus,dayFmt)+' '+focus.slice(0,4):format(ds[0])+' – '+format(ds[6])+' '+ds[6].slice(0,4);
  if(state.demo){banner.append('Sample week. Your own calendar data isn’t shown yet.');banner.append(button('Start with a blank calendar',()=>{state.demo=false;persist();render()}))}
- else if(!cached){banner.append(syncing?'Loading Google events for this week…':'Only events saved here are shown. Google Calendar isn’t loaded for this week.');if(!syncing)banner.append(button('Google Calendar',openSync))}
+
  if(syncMessage&&syncMessage.startsWith('Device storage'))banner.append(' '+syncMessage);
  const rows=[...state.events,...(state.demo?example().events:[]),...(cached?.events||[])];
  const headings=el('div','week-head'), allDay=el('div','all-day'), grid=el('div','time-grid');
@@ -125,7 +125,10 @@ function render(){
  list.append(pinned);
  list.append(grid);
  if(!list.dataset.initialised){list.scrollTop=8*clock.firstElementChild.offsetHeight;list.dataset.initialised='true'}else{list.scrollTop=scrollTop;list.scrollLeft=scrollLeft}
- renderMini(ds);showSync();fitHeader()
+ renderMini(ds);showSync();
+ const vt=$('#viewToggle'),dv=$('#calendarView').value==='day';vt.dataset.view=dv?'day':'week';vt.setAttribute('aria-label',dv?'Day view. Switch to week':'Week view. Switch to day');
+ $('#today').dataset.day=String(Number(now().slice(-2)));
+ fitHeader()
 }
 // On a phone the header must fit on one row. A larger phone font setting enlarges the text,
 // so shrink the header text step by step until nothing is cut off.
@@ -161,6 +164,8 @@ function eventButtons(){
 let editGoogle=null;
 function openEvent(d,a='09:00',b='10:00',ev){editGoogle=ev?.source==='Google'?ev:null;const pending=!ev&&canWrite()?pendingWrite:null;if(pending){({d,a,b}=pending.fields)}if(b==='24:00')b='23:59';editId=ev?.id||pending?.localId;ef.reset();f.title.value=ev?.title||pending?.fields.title||'';f.date.value=d;f.start.value=a;f.end.value=b;f.eventPlace.value=ev?.place||ev?.z||(editGoogle?calZone(ev.calendar):'')||pending?.fields.place||pending?.fields.z||'';ef.querySelector('h2').textContent=ev?'Edit event':'Add an event';err(ef,pending?'An earlier Google save wasn’t confirmed. Save again to check it first.':'');eventButtons();$('#event').showModal()}
 $('#eventOpen').onclick=()=>openEvent(focus);
+$('#newEvent').onclick=()=>openEvent(focus);
+$('#viewToggle').onclick=()=>{const v=$('#calendarView');v.value=v.value==='day'?'week':'day';v.dispatchEvent(new Event('change'))};
 function eventData(forGoogle=true){
  const title=f.title.value.trim(),d=f.date.value,a=f.start.value,b=f.end.value;
  if(!title)throw Error('Enter an event title.');
