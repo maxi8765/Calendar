@@ -120,7 +120,6 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
   .brand { display: none; }
   .top .period { flex: none; gap: 0; }
   .top .view { display: contents; }
-  .top #density { order: 1; flex: none; }
   .top #calendarView { flex: none; }
   .top-actions { flex: none; flex-wrap: nowrap; }
   #range { font-size: calc(14px * var(--hs, 1)); font-weight: 500; margin: 0 4px 0 0; order: 0; flex-basis: auto; }

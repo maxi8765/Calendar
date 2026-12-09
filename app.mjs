@@ -12,16 +12,7 @@ const state={...base,...saved};
 // Google OAuth client IDs identify a browser app; they are not client secrets.
 const now=()=>parts(Date.now(),Intl.DateTimeFormat().resolvedOptions().timeZone).date;
 let focus=now(), monday=week(focus), miniMonth=focus.slice(0,7), token='', expires=0, writeGranted=false, writing=false, pendingWrite=state.pendingWrite, syncing=false, syncEpoch=0, session={connected:false,email:'',write:false}, installPrompt, syncMessage='';
-const density=$('#density');
-density.value=state.density==='standard'?'standard':'compact';
-document.documentElement.dataset.density=density.value;
-density.onchange=()=>{
- const list=$('#days'),hour=list.querySelector('.hour');
- const scrollHours=list.scrollTop/hour.offsetHeight;
- document.documentElement.dataset.density=density.value;
- list.scrollTop=scrollHours*hour.offsetHeight;
- state.density=density.value;persist();
-};
+document.documentElement.dataset.density='compact';
 const dates=()=>$('#calendarView').value==='day'?[focus]:Array.from({length:7},(_,i)=>add(monday,i));
 const persist=()=>{try{localStorage.setItem(key,JSON.stringify(state));return true}catch{syncMessage='Device storage is full or disabled; new changes won’t survive a reload.';return false}};
 const example=()=>{const start=week(now()),wed=add(start,2),thu=add(start,3);
