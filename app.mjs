@@ -126,7 +126,7 @@ function render(){
  list.append(grid);
  if(!list.dataset.initialised){list.scrollTop=8*clock.firstElementChild.offsetHeight;list.dataset.initialised='true'}else{list.scrollTop=scrollTop;list.scrollLeft=scrollLeft}
  renderMini(ds);showSync();
- const vt=$('#viewToggle'),dv=$('#calendarView').value==='day';vt.dataset.view=dv?'day':'week';vt.setAttribute('aria-label',dv?'Day view. Switch to week':'Week view. Switch to day');
+ const vt=$('#viewToggle'),dv=$('#calendarView').value==='day';vt.dataset.view=dv?'day':'week';vt.setAttribute('aria-label',dv?'Switch to week view':'Switch to day view');
  $('#today').dataset.day=String(Number(now().slice(-2)));
  $('#prev').setAttribute('aria-label',dv?'Previous day':'Previous week');$('#next').setAttribute('aria-label',dv?'Next day':'Next week');
  fitHeader()
