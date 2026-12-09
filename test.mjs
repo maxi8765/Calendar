@@ -100,3 +100,9 @@ test('A zone set on purpose in Google still wins over the location',()=>{
  const saved={...e,extendedProperties:{private:{paperCalendarZone:'Australia/Sydney'}}};
  assert.equal(googleEvent(saved,'me',true,'Australia/Brisbane').z,'Australia/Sydney');
 });
+
+test('An event labelled UTC shows in the calendar zone instead',()=>{
+ const e={id:'u',summary:'Lunch',location:'Mezzanine Lunch Room',start:{dateTime:'2016-04-04T12:30:00+10:00',timeZone:'UTC'},end:{dateTime:'2016-04-04T13:30:00+10:00',timeZone:'UTC'}};
+ const row=googleEvent(e,'me',true,'Australia/Brisbane');
+ assert.equal(row.z,'Australia/Brisbane');assert.equal(parts(row.start,row.z).time,'12:30');
+});

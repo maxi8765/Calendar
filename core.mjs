@@ -63,7 +63,9 @@ export function googleEvent(e,cal,primary,calZone='',cities={}){
   if(!Number.isFinite(start)||end<=start)return null;
   // Zone order: one Paper Calendar saved; one set on purpose in Google (different from the calendar's own);
   // one read from the location; then whatever Google sent.
-  const saved=e.extendedProperties?.private?.paperCalendarZone, given=e.start.timeZone;
+  const saved=e.extendedProperties?.private?.paperCalendarZone;
+  // A bare UTC or GMT label is almost never where an event happens; treat it as no zone and use the calendar's.
+  let given=e.start.timeZone;if(given&&/^(UTC|GMT|Etc\/.*)$/.test(given))given=calZone||'';
   let zone=saved&&validZone(saved)?saved:'';
   if(!zone&&given&&validZone(given)&&calZone&&given!==calZone)zone=given;
   if(!zone){const fromLoc=zoneFromLocation(e.location,cities);if(fromLoc&&validZone(fromLoc))zone=fromLoc}
