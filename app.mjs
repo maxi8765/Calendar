@@ -157,7 +157,7 @@ function eventButtons(){
  if(writable().some(c=>c.id===value))target.value=value;
  else if(writable().find(c=>c.primary))target.value=writable().find(c=>c.primary).id;
  $('#saveTargetLabel').hidden=!enabled;
- $('#saveEvent').textContent=enabled?'Save to Google':canWrite()?'Choose a writable calendar':'Connect Google to save';
+ $('#saveEvent').textContent=enabled?'Save to both':canWrite()?'Choose a writable calendar':'Connect Google to save';
  $('#localSave').hidden=false;
  $('#toGoogle').hidden=enabled;
  if(editGoogle){$('#saveTargetLabel').hidden=true;$('#localSave').hidden=true;$('#toGoogle').hidden=true;$('#saveEvent').textContent=canWrite()?'Save changes':'Connect Google to save'}
