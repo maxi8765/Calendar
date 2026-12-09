@@ -207,7 +207,7 @@ ef.onsubmit=async e=>{
   if(!state.selected.includes(cal.id))state.selected.push(cal.id);
   state.demo=false;
   const w=week(data.d), prev=state.cache[w];
-  if(prev){const row=googleEvent(result,cal.id,cal.primary);if(row)prev.events=[...prev.events.filter(e=>e.id!==row.id),row];}
+  if(prev){const row=googleEvent(result,cal.id,cal.primary,cal.tz,cities);if(row)prev.events=[...prev.events.filter(e=>e.id!==row.id),row];}
   persist();$('#event').close();setFocus(data.d);syncMessage='Saved to '+cal.name+'.';showSync();
   const message='Saved to '+cal.name+'.'; $('#savedStatus').textContent=message;setTimeout(()=>{if($('#savedStatus').textContent===message)$('#savedStatus').textContent=''},9000);syncWeek();
  }catch(x){err(ef,x.message==='Failed to fetch'||x.name==='TimeoutError'?'Google did not confirm the save. Retry without changing the event to check for a duplicate.':x.message)}
@@ -246,7 +246,7 @@ async function updateGoogle(e,{title,start,end,z}){
   const r=await gcall('calendars/'+encodeURIComponent(cal.id)+'/events/'+encodeURIComponent(e.gid),{method:'PATCH',body:JSON.stringify(body)});
   if(r.status===401){token='';expires=0}
   if(!r.ok)throw await calendarError(r,'Update event',r.status===401?'Reconnect to Google and try again.':'');
-  const row=googleEvent(await r.json(),cal.id,cal.primary);
+  const row=googleEvent(await r.json(),cal.id,cal.primary,cal.tz,cities);
   cacheRows(rows=>rows.filter(x=>x.id!==e.id));
   if(row&&state.cache[monday])state.cache[monday].events.push(row);
   persist();render();flash('Updated in '+cal.name+'.');syncWeek();
@@ -390,9 +390,9 @@ async function syncWeek(){
  const keep=monday, epoch=syncEpoch, ids=[...state.selected];if(!ids.length){syncMessage='Choose at least one calendar.';render();return}
  syncing=true;syncMessage='Refreshing calendar events…';render();
  try{
-  const q={timeMin:add(keep,-1)+'T00:00:00Z',timeMax:add(keep,8)+'T00:00:00Z',singleEvents:true,maxResults:2500,fields:'nextPageToken,items(id,iCalUID,originalStartTime,start,end,status,extendedProperties/private,attendees(self,responseStatus),summary,transparency,htmlLink)'};
+  const q={timeMin:add(keep,-1)+'T00:00:00Z',timeMax:add(keep,8)+'T00:00:00Z',singleEvents:true,maxResults:2500,fields:'nextPageToken,items(id,iCalUID,originalStartTime,start,end,status,extendedProperties/private,attendees(self,responseStatus),summary,location,transparency,htmlLink)'};
   const unique=new Map();for(let i=0;i<ids.length;i+=4){const batch=await Promise.all(ids.slice(i,i+4).map(async id=>({id,events:await getAll('calendars/'+encodeURIComponent(id)+'/events',q)})));if(epoch!==syncEpoch)return;
-   for(const {id,events} of batch){const p=state.calendars.find(x=>x.id===id)?.primary;for(const e of events){const row=googleEvent(e,id,p);if(row&&(!unique.has(row.id)||p))unique.set(row.id,row)}}}
+   for(const {id,events} of batch){const c=state.calendars.find(x=>x.id===id),p=c?.primary;for(const e of events){const row=googleEvent(e,id,p,c?.tz,cities);if(row&&(!unique.has(row.id)||p))unique.set(row.id,row)}}}
   if(epoch!==syncEpoch)return;
   state.cache[keep]={checked:Date.now(),events:[...unique.values()]};
   for(const k of Object.keys(state.cache).sort((a,b)=>state.cache[b].checked-state.cache[a].checked).slice(16))delete state.cache[k];

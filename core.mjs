@@ -1,3 +1,4 @@
+import {airports} from './airports.mjs';
 export const dayMS=86400000;
 export const add=(d,n)=>new Date(Date.parse(d+'T12:00:00Z')+n*dayMS).toISOString().slice(0,10);
 export const week=d=>add(d,-((new Date(d+'T12:00Z').getUTCDay()+6)%7));
@@ -30,15 +31,44 @@ export function view(ev,d,z){
   const b=ev.end>=hi?1440:min(parts(ev.end,z).time);
   return {...ev,a,b:Math.max(a+1,b)};
 }
-export function googleEvent(e,cal,primary){
+// Work out where an event takes place from its Location text. Google stamps events it creates
+// from booking emails with the calendar's home zone, so the location is the only reliable clue.
+// An airport code counts when it is in brackets, next to "airport", or in a short location such as "Cusco CUZ".
+// Otherwise the last city name in the text wins, since addresses end with the city.
+const zoneCities={};
+for(const z of (Intl.supportedValuesOf?.('timeZone')||[]))zoneCities[z.split('/').pop().replaceAll('_',' ').toLowerCase()]=z;
+export function zoneFromLocation(loc,cities={}){
+  if(!loc)return '';
+  const words=loc.trim().split(/\s+/).length, airporty=/airport|aeropuerto|aeroporto|a[eé]roport|flughafen|terminal/i.test(loc);
+  for(const m of loc.matchAll(/(^|[^A-Za-z])([A-Z]{3})(?=$|[^A-Za-z])/g)){
+    const code=m[2],z=airports[code];if(!z)continue;
+    const bracketed=new RegExp('[(\\[]\\s*'+code+'\\s*[)\\]]').test(loc);
+    if(bracketed||airporty||words<=3)return z;
+  }
+  const names={...zoneCities};for(const [k,z] of Object.entries(cities))names[k.toLowerCase()]=z;
+  const low=loc.toLowerCase();let best='',at=-1;
+  for(const [name,z] of Object.entries(names)){
+    if(name.length<4)continue;
+    const re=new RegExp('(^|[^\\p{L}])'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|[^\\p{L}])','gu');
+    for(const m of low.matchAll(re)){const i=m.index+m[1].length;if(i>at){at=i;best=z}}
+  }
+  return best;
+}
+export function googleEvent(e,cal,primary,calZone='',cities={}){
   if(e.status==='cancelled'||e.attendees?.some(a=>a.self&&a.responseStatus==='declined'))return null;
   const id=(e.iCalUID||cal+':'+e.id)+'|'+(e.originalStartTime?.dateTime||e.originalStartTime?.date||e.start?.dateTime||e.start?.date);
   const a={id,gid:e.id,title:e.summary||'Busy',busy:e.transparency!=='transparent',source:'Google',url:e.htmlLink,calendar:cal,primary};
   if(e.start?.date&&e.end?.date)return {...a,date:e.start.date,endDate:e.end.date};
   const start=Date.parse(e.start?.dateTime),end=Date.parse(e.end?.dateTime);
   if(!Number.isFinite(start)||end<=start)return null;
-  const zone=e.start.timeZone||e.extendedProperties?.private?.paperCalendarZone;
-  if(zone&&validZone(zone))return {...a,start,end,z:zone};
+  // Zone order: one Paper Calendar saved; one set on purpose in Google (different from the calendar's own);
+  // one read from the location; then whatever Google sent.
+  const saved=e.extendedProperties?.private?.paperCalendarZone, given=e.start.timeZone;
+  let zone=saved&&validZone(saved)?saved:'';
+  if(!zone&&given&&validZone(given)&&calZone&&given!==calZone)zone=given;
+  if(!zone){const fromLoc=zoneFromLocation(e.location,cities);if(fromLoc&&validZone(fromLoc))zone=fromLoc}
+  if(!zone&&given&&validZone(given))zone=given;
+  if(zone)return {...a,start,end,z:zone};
   const offset=e.start.dateTime.match(/([+-])(\d{2}):(\d{2})$/);
   const offsetMinutes=offset?(offset[1]==='-'?-1:1)*(Number(offset[2])*60+Number(offset[3])):0;
   return {...a,start,end,offsetMinutes};

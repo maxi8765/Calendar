@@ -77,3 +77,26 @@ test('Dragging an event with only a UTC offset shifts it by the same amount',()=
  assert.equal(m.start,Date.parse('2026-12-09T09:30:00+10:00'));assert.equal(m.end,Date.parse('2026-12-09T11:00:00+10:00'));
  assert.equal(googlePatch({title:'X',start:m.start,end:m.end}).start.timeZone,undefined);
 });
+import {zoneFromLocation} from './core.mjs';
+test('A Gmail flight stamped with the home calendar zone shows at the airport local time',()=>{
+ const e={id:'f1',iCalUID:'f1',summary:'Flight to Lima (LA 2014)',location:'Cusco CUZ',start:{dateTime:'2026-12-09T01:05:00+10:00',timeZone:'Australia/Brisbane'},end:{dateTime:'2026-12-09T02:40:00+10:00',timeZone:'Australia/Brisbane'}};
+ const row=googleEvent(e,'me',true,'Australia/Brisbane',{Cusco:'America/Lima'});
+ assert.equal(row.z,'America/Lima');
+ const p=parts(row.start,row.z);assert.equal(p.date+' '+p.time,'2026-12-08 10:05');
+});
+test('Locations: airport codes, cities and plain text',()=>{
+ assert.equal(zoneFromLocation('Lima Airport (LIM)'),'America/Lima');
+ assert.equal(zoneFromLocation('Lima LIM'),'America/Lima');
+ assert.equal(zoneFromLocation('Brisbane BNE'),'Australia/Brisbane');
+ assert.equal(zoneFromLocation('Mariscal Sucre Airport, Quito',{Quito:'America/Guayaquil'}),'America/Guayaquil');
+ assert.equal(zoneFromLocation('12 Sydney Road, Melbourne VIC 3000'),'Australia/Melbourne');
+ assert.equal(zoneFromLocation('Hotel La Basílica Quito',{Quito:'America/Guayaquil'}),'America/Guayaquil');
+ assert.equal(zoneFromLocation('Smith and Co offices'),'');
+ assert.equal(zoneFromLocation(''),'');
+});
+test('A zone set on purpose in Google still wins over the location',()=>{
+ const e={id:'x',summary:'Call',location:'Lima LIM',start:{dateTime:'2026-12-09T09:00:00+09:00',timeZone:'Asia/Tokyo'},end:{dateTime:'2026-12-09T10:00:00+09:00',timeZone:'Asia/Tokyo'}};
+ assert.equal(googleEvent(e,'me',true,'Australia/Brisbane').z,'Asia/Tokyo');
+ const saved={...e,extendedProperties:{private:{paperCalendarZone:'Australia/Sydney'}}};
+ assert.equal(googleEvent(saved,'me',true,'Australia/Brisbane').z,'Australia/Sydney');
+});
