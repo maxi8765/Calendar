@@ -369,8 +369,13 @@ function tripStatus(ev){
  const rows=allCachedRows();
  if(ev.uid&&rows.some(r=>r.id&&r.id.split('|')[0]===ev.uid))return 'update';
  if(ev.allDay)return rows.some(r=>r.date===ev.date&&r.title.toLowerCase()===ev.title.toLowerCase())?'duplicate':'new';
- const no=flightNo(ev.title);
- return rows.some(r=>Number.isFinite(r.start)&&Math.abs(r.start-ev.start)<=5*60000&&(no?flightNo(r.title)===no:r.title.toLowerCase()===ev.title.toLowerCase()))?'duplicate':'new';
+ const no=flightNo(ev.title),near=(x,y)=>Math.abs(x-y)<=5*60000;
+ const same=r=>no?flightNo(r.title)===no:r.title.toLowerCase()===ev.title.toLowerCase();
+ // A duplicate leaves and arrives at the same times. One that only overlaps is noted but still added.
+ if(rows.some(r=>Number.isFinite(r.start)&&near(r.start,ev.start)&&near(r.end,ev.end)&&same(r)))return 'duplicate';
+ const over=rows.find(r=>Number.isFinite(r.start)&&!r.date&&r.start<ev.end&&r.end>ev.start&&same(r));
+ if(over){ev.overlaps=over.title;return 'overlap'}
+ return 'new';
 }
 function renderTrip(){
  const list=$('#tripList');list.replaceChildren();
@@ -386,6 +391,7 @@ function renderTrip(){
   }
   if(ev.status==='duplicate')info.append(el('div','warn','Looks like this is already in your calendar.'));
   if(ev.status==='update')info.append(el('div','sub','Already imported. Saving updates it.'));
+  if(ev.status==='overlap')info.append(el('div','warn','Overlaps “'+ev.overlaps+'”, already in your calendar, but the times differ. Added unless you untick it.'));
   row.append(box,info);list.append(row);
  }
  const sel=$('#tripCal');sel.replaceChildren();
