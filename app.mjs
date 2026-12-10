@@ -27,6 +27,19 @@ const dayFmt=new Intl.DateTimeFormat('en-AU',{weekday:'short',day:'numeric',mont
 const format=(d,f=dateFmt)=>f.format(new Date(d+'T12:00Z'));
 const span=(a,b)=>hm(a)+'–'+hm(b);
 // Like Google, a timed event lasting a day or more sits in the all-day row on each day it covers.
+// "Day 2/7" for anything spanning several days, counted on the clock the event is shown on.
+function withDayCount(v,e,d,dz){
+ if(!v.all)return v;
+ let first,last;
+ if(e.date){first=e.date;last=add(e.endDate||add(e.date,1),-1)}
+ else if(Number.isFinite(e.start)&&Number.isFinite(e.end)){
+  const dayAt=ms=>e.floating||!(e.z||e.offsetMinutes!=null)?parts(ms,dz).date:e.z?parts(ms,e.z).date:new Date(ms+e.offsetMinutes*60000).toISOString().slice(0,10);
+  first=dayAt(e.start);last=dayAt(e.end-1);
+ }else return v;
+ const n=(a,b)=>Math.round((Date.parse(b+'T12:00Z')-Date.parse(a+'T12:00Z'))/86400000)+1;
+ const total=n(first,last),at=n(first,d);
+ return total>1&&at>=1&&at<=total?{...v,dayCount:[at,total]}:v;
+}
 const longAsAllDay=v=>!v.all&&Number.isFinite(v.start)&&Number.isFinite(v.end)&&v.end-v.start>=86400000?{...v,all:true}:v;
 const deviceZone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone;
 // Where you are on a date: the zone most of that day's in-person events use (sessions, hotel stays,
@@ -91,7 +104,7 @@ function render(){
   headings.append(head);allDay.append(band);grid.append(column);
   if(d===now()){head.classList.add('today');const line=el('div','now-line');line.style.top=(100*nowMinutes()/1440)+'%';column.append(line)}
   let entries;
-  try{const dz=dayZone(rows,d);entries=rows.map(e=>e.floating?view({...e,z:undefined,offsetMinutes:undefined},d,dz):view(e,d,'UTC')).filter(Boolean).map(longAsAllDay).sort((a,b)=>a.a-b.a||b.b-a.b)}
+  try{const dz=dayZone(rows,d);entries=rows.map(e=>{const v=e.floating?view({...e,z:undefined,offsetMinutes:undefined},d,dz):view(e,d,'UTC');return v&&withDayCount(longAsAllDay(v),e,d,dz)}).filter(Boolean).sort((a,b)=>a.a-b.a||b.b-a.b)}
   catch{column.append(el('p','sub','This date has no usable local clock.'));continue}
   column.dataset.date=d;
   let group=[], ends=[];
@@ -107,7 +120,7 @@ function render(){
     const arrives=e.arr&&!e.all&&parts(e.end,e.arr.z).time!==parts(e.end,e.z).time?'Arrives '+parts(e.end,e.arr.z).time+' '+e.arr.name+' time':'';
     block.title=(e.all?'All day':span(e.a,e.b))+' · '+e.title+(arrives?' · '+arrives:'');
     block.setAttribute('aria-label',block.title);
-    if(e.all){hasAllDay=true;block.textContent=e.title;band.append(block);continue}
+    if(e.all){hasAllDay=true;block.textContent=e.title+(e.dayCount?' (Day '+e.dayCount[0]+'/'+e.dayCount[1]+')':'');band.append(block);continue}
     if(ends.every(end=>end<=e.a))finishGroup();
     let lane=ends.findIndex(end=>end<=e.a);
     if(lane<0)lane=ends.length;
