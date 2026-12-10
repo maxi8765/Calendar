@@ -60,14 +60,21 @@ export function arrivalPlace(summary,cities={}){
   if(!/\bflight\b/i.test(summary||''))return null;
   const m=summary.match(/\bto\s+([^()\-–,:|]+?)(?:\s*[(\-–,:|]|$)/gi);
   if(!m)return null;
-  const name=m[m.length-1].replace(/^to\s+/i,'').replace(/[\s(\-–,:|]+$/,'').trim();
+  const name=m[m.length-1].replace(/^to\s+/i,'').replace(/[\s(\-–,:|]+$/,'').replace(/\s+(T\s?[0-9A-Z]{1,2}|Terminal\s+\S+)$/i,'').trim();
   const z=zoneFromLocation(name,cities);
   return z?{name,z}:null;
+}
+// Google descriptions can be plain text or simple HTML. Keep the text and its line breaks.
+export function plainText(s){
+  if(!/<[a-z!/]/i.test(s))return s.trim();
+  return s.replace(/<br\s*\/?>/gi,'\n').replace(/<\/(p|div|li|h\d)>/gi,'\n').replace(/<[^>]+>/g,'')
+    .replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'")
+    .replace(/\n{3,}/g,'\n\n').trim();
 }
 export function googleEvent(e,cal,primary,calZone='',cities={}){
   if(e.status==='cancelled'||e.attendees?.some(a=>a.self&&a.responseStatus==='declined'))return null;
   const id=(e.iCalUID||cal+':'+e.id)+'|'+(e.originalStartTime?.dateTime||e.originalStartTime?.date||e.start?.dateTime||e.start?.date);
-  const a={id,gid:e.id,title:e.summary||'Busy',busy:e.transparency!=='transparent',source:'Google',url:e.htmlLink,calendar:cal,primary};
+  const a={id,gid:e.id,title:e.summary||'Busy',...(e.description?{desc:plainText(e.description).slice(0,2000)}:{}),busy:e.transparency!=='transparent',source:'Google',url:e.htmlLink,calendar:cal,primary};
   if(e.start?.date&&e.end?.date){const pz=zoneFromLocation(e.location,cities);return {...a,date:e.start.date,endDate:e.end.date,...(pz?{placeZ:pz}:{})}}
   const start=Date.parse(e.start?.dateTime),end=Date.parse(e.end?.dateTime);
   if(!Number.isFinite(start)||end<=start)return null;

@@ -160,3 +160,10 @@ test('A separate end zone on a Google event gives the arrival time',()=>{
  const row=googleEvent(e,'me',true,'Australia/Brisbane');
  assert.equal(row.z,'Australia/Melbourne');assert.equal(row.arr.z,'America/Santiago');assert.equal(row.arr.name,'Santiago');
 });
+
+test('Terminals in a flight title do not upset the arrival city; descriptions are kept as text',()=>{
+ assert.deepEqual(arrivalPlace('Flight QF3961: Melbourne T2 to Santiago T2',{}),{name:'Santiago',z:'America/Santiago'});
+ const e={id:'q',summary:'Flight QF3961: Melbourne T2 to Santiago T2',description:'Qantas<br>Seats 22D, 22H &amp; 22E',location:'Melbourne Airport (MEL), Terminal 2',start:{dateTime:'2026-12-03T12:30:00+11:00',timeZone:'Australia/Melbourne'},end:{dateTime:'2026-12-03T11:20:00-03:00',timeZone:'America/Santiago'}};
+ const row=googleEvent(e,'me',true,'Australia/Brisbane');
+ assert.equal(row.z,'Australia/Melbourne');assert.equal(row.desc,'Qantas\nSeats 22D, 22H & 22E');
+});

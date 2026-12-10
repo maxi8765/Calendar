@@ -11,11 +11,11 @@ Never convert times to UTC, never end a time with Z, and never leave out TZID. F
 
 3. Check every flight before you give me the file. Using both time zones, work out the time between DTSTART and DTEND and compare it with the itinerary's stated travelling time. They must agree within 5 minutes. If any flight doesn't agree, list it and explain why, and fix it if the itinerary makes the right answer clear.
 
-4. SUMMARY: "Flight LA2014: Cusco to Lima" (flight number, then departure city to arrival city). Hotels: "Stay at" and the hotel name.
+4. SUMMARY: the flight number, then the departure city and terminal to the arrival city and terminal, for example "Flight QF3961: Melbourne T2 to Santiago T2". Write terminals as T followed by the terminal number or letter (T1, TD). If the itinerary doesn't give a terminal, or leaves it blank, leave the T part out, for example "Flight LA2014: Cusco to Lima". Hotels: "Stay at" and the hotel name.
 
-5. LOCATION: the departure airport's name with its three-letter IATA code in brackets, for example "Cusco Airport (CUZ)". Hotels: the hotel's address, ending with the city and country.
+5. LOCATION: the departure airport's name with its three-letter IATA code in brackets, then the terminal if known, for example "Melbourne Airport (MEL), Terminal 2" or "Cusco Airport (CUZ)". Hotels: the hotel's address, ending with the city and country.
 
-6. DESCRIPTION: the airline; departure and arrival as local times with city names (for example "Depart Cusco 08 Dec 10:05, arrive Lima 08 Dec 11:40"); booking and airline references; class; seats; baggage; meal or other requests; and passenger names. Write new lines as \n.
+6. DESCRIPTION: the airline; departure and arrival as local times with city names and terminals (for example "Depart Melbourne T2 03 Dec 12:30, arrive Santiago T2 03 Dec 11:20"); flying time; booking and airline references; class; seats; baggage; meal or other requests; and passenger names. Write new lines as \n.
 
 7. UID: the flight number and departure date followed by @papercalendar.win, for example LA2014-20261208@papercalendar.win. For hotels use the hotel name and check-in date, with no spaces. These must stay the same if I ask you again for a revised itinerary.
 

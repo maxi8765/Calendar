@@ -243,7 +243,8 @@ $('#toGoogle').onclick=()=>{if(!ef.reportValidity())return;try{const e=eventData
  const q=new URLSearchParams({action:'TEMPLATE',text:e.title,dates:stamp(e.start)+'/'+stamp(e.end),ctz:e.z});
  window.open('https://calendar.google.com/calendar/render?'+q,'_blank','noopener,noreferrer');
 }catch(e){err(ef,e.message)}};
-function detail(e,d){$('#detailTitle').textContent=e.title;$('#detailTime').textContent=(e.all?'All day':span(e.a,e.b))+' · '+format(d,dayFmt)+(e.place||e.z?' · '+(e.place||e.z):'')+' · '+(e.source==='Flat Calendar'?'Paper Calendar':e.source);
+function detail(e,d){$('#detailTitle').textContent=e.title;{const box=$('#detailDesc');box.textContent=e.desc||'';box.hidden=!e.desc}$('#detailTime').textContent=(e.all?'All day':span(e.a,e.b))+' · '+format(d,dayFmt)+(e.place||e.z?' · '+(e.place||e.z):'')+' · '+(e.source==='Flat Calendar'?'Paper Calendar':e.source);
+ if(!e.all&&!e.floating&&e.z&&Number.isFinite(e.start)&&Number.isFinite(e.end)&&(e.arr||!wholeDay(e))){const az=e.arr?.z||e.z,s0=parts(e.start,e.z),s1=parts(e.end,az);$('#detailTime').textContent=format(s0.date,dayFmt)+' '+s0.time+' '+cityOf(e.z)+' → '+(s1.date!==s0.date?format(s1.date,dayFmt)+' ':'')+s1.time+' '+cityOf(az)+' · '+hm2(Math.round((e.end-e.start)/60000))}
  const a=$('#detailActions');a.replaceChildren(); if(e.source==='Flat Calendar'){
  a.append(button('Edit or save to Google',()=>{$('#detail').close();openEvent(d,hm(e.a),hm(e.b),e)}),button('Delete',()=>{if(!confirm('Delete this local event?'))return;state.events=state.events.filter(x=>x.id!==e.id);persist();$('#detail').close();render()}));
  }else if(e.source==='Google'){
@@ -497,7 +498,7 @@ async function syncWeek(){
  const keep=monday, epoch=syncEpoch, ids=[...state.selected];if(!ids.length){syncMessage='Choose at least one calendar.';render();return}
  syncing=true;syncMessage='Refreshing calendar events…';render();
  try{
-  const q={timeMin:add(keep,-1)+'T00:00:00Z',timeMax:add(keep,8)+'T00:00:00Z',singleEvents:true,maxResults:2500,fields:'nextPageToken,items(id,iCalUID,originalStartTime,start,end,status,extendedProperties/private,attendees(self,responseStatus),summary,location,hangoutLink,conferenceData/entryPoints/entryPointType,transparency,htmlLink)'};
+  const q={timeMin:add(keep,-1)+'T00:00:00Z',timeMax:add(keep,8)+'T00:00:00Z',singleEvents:true,maxResults:2500,fields:'nextPageToken,items(id,iCalUID,originalStartTime,start,end,status,extendedProperties/private,attendees(self,responseStatus),summary,description,location,hangoutLink,conferenceData/entryPoints/entryPointType,transparency,htmlLink)'};
   const unique=new Map();for(let i=0;i<ids.length;i+=4){const batch=await Promise.all(ids.slice(i,i+4).map(async id=>({id,events:await getAll('calendars/'+encodeURIComponent(id)+'/events',q)})));if(epoch!==syncEpoch)return;
    for(const {id,events} of batch){const c=state.calendars.find(x=>x.id===id),p=c?.primary;for(const e of events){const row=googleEvent(e,id,p,c?.tz,cities);if(row&&(!unique.has(row.id)||p))unique.set(row.id,row)}}}
   if(epoch!==syncEpoch)return;
