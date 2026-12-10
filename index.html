@@ -4,7 +4,7 @@
 <div class="shell"><aside class="side"><button id="eventOpen" class="create"><img class="control-icon" src="./assets/calendar/icons/add.svg" alt=""> Create</button><div id="mini" aria-label="Month"></div></aside>
 <main>
 <div id="savedStatus" role="status"></div><div id="banner" role="status"></div>
-<section class="calendar" aria-label="Calendar"><div id="days" class="days"></div></section><p class="tiny-link"><a href="./privacy.html">Privacy</a></p>
+<section class="calendar" aria-label="Calendar"><div id="days" class="days"></div></section><p class="tiny-link"><button type="button" id="helpOpen" class="linkish">Help</button></p>
 </main></div>
 
 <dialog id="event"><form id="eventForm"><div class="dialogHead"><h2>Add an event</h2><button type="button" class="close" aria-label="Close"><img class="control-icon" src="./assets/calendar/icons/close.svg" alt=""></button></div><label class="event-title"><input aria-label="Event title" placeholder="Add title" name="title" required maxlength="160"></label><label>Date<input name="date" type="date" required></label><div class="formGrid"><label>Start<input name="start" type="time" value="09:00" required></label><label>End<input name="end" type="time" value="10:00" required></label></div><label>Where is the event?<input name="eventPlace" list="zones" placeholder="City or time zone, e.g. Lima" autocomplete="off"></label><small>Needed to save to Google Calendar.</small><label id="saveTargetLabel" hidden>Save to <select id="saveTarget"></select></label><p class="error" data-error role="alert"></p><p class="sub trip-link"><button type="button" id="tripFromEvent" class="linkish">Or add flights and hotels from a travel itinerary</button></p><div class="inline"><button class="primary" id="saveEvent">Save to both</button><button type="button" id="localSave" hidden>Save here</button><button type="button" id="toGoogle">Open in Google Calendar</button></div></form></dialog>
@@ -23,6 +23,15 @@
 <div id="tripList"></div>
 <label id="tripCalLabel" hidden>Save to<select id="tripCal"></select></label>
 <div class="inline"><button type="button" id="tripSave" class="primary" hidden>Save to both</button></div>
+</dialog>
+<dialog id="help"><div class="dialogHead"><h2>Help</h2><button type="button" class="close" aria-label="Close"><img class="control-icon" src="./assets/calendar/icons/close.svg" alt=""></button></div>
+<p>Paper Calendar shows every event at the local time of the place where it happens, like a paper diary. Video calls and events with no place show on the clock of that day's other events.</p>
+<ul class="help-menu">
+<li><button type="button" id="helpGoogle">Connect Google Calendar</button><span>Show, add, move and delete your Google events.</span></li>
+<li><button type="button" id="helpTrip">Add a travel itinerary</button><span>Turn an itinerary from your travel agent into calendar events.</span></li>
+<li><a class="help-link" href="./privacy.html">Privacy policy</a><span>What the app stores and how to remove it.</span></li>
+<li><a class="help-link" href="mailto:maxwell.comms@gmail.com?subject=Paper%20Calendar">Contact: maxwell.comms@gmail.com</a><span>Questions, problems or suggestions.</span></li>
+</ul>
 </dialog>
 <datalist id="zones"></datalist>
 <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "318589241fe44265bc02ce779039217b"}'></script><!-- End Cloudflare Web Analytics -->

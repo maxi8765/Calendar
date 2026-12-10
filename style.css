@@ -201,3 +201,11 @@ details.prompt pre { white-space: pre-wrap; font: 12px/1.4 ui-monospace, Menlo, 
 .trip-link { margin: 4px 0 8px; }
 
 #detailDesc { white-space: pre-line; font-size: 14px; color: #1f1f1f; background: #f6f6f6; border-radius: 8px; padding: 10px 12px; max-height: 40vh; overflow: auto; overflow-wrap: anywhere; }
+
+/* Help menu */
+.tiny-link .linkish { font-size: 10px; color: #9aa0a6; text-decoration: none; }
+.help-menu { list-style: none; padding: 0; margin: 12px 0 0; }
+.help-menu li { padding: 10px 0; border-top: 1px solid #dedede; display: grid; gap: 2px; }
+.help-menu button, .help-menu .help-link { justify-self: start; border: 0; background: none; padding: 0; min-height: 0; font-weight: 500; font-size: 15px; color: #1f1f1f; text-decoration: none; cursor: pointer; text-align: left; }
+.help-menu button:hover, .help-menu .help-link:hover { text-decoration: underline; background: none; }
+.help-menu span { font-size: 13px; color: #5f6368; }

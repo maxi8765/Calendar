@@ -415,7 +415,10 @@ async function openTrip(){
  err(tripD,'');$('#icsText').value='';$('#icsFile').value='';tripEvents=[];renderTrip();tripD.showModal();
  if(!$('#promptText').textContent){try{const r=await fetch('./itinerary-prompt.txt',{cache:'no-cache'});if(!r.ok)throw 0;$('#promptText').textContent=(await r.text()).trim()}catch{$('#promptText').textContent='';err(tripD,'Couldn’t load the prompt. Check your connection and try again.')}}
 }
-$('#tripOpen').onclick=openTrip;$('#tripFromEvent').onclick=openTrip;
+$('#tripOpen').onclick=openTrip;
+$('#helpOpen').onclick=()=>$('#help').showModal();
+$('#helpGoogle').onclick=()=>{$('#help').close();openSync()};
+$('#helpTrip').onclick=()=>{$('#help').close();openTrip()};$('#tripFromEvent').onclick=openTrip;
 $('#copyPrompt').onclick=async()=>{
  const t=$('#promptText').textContent;if(!t)return;const b=$('#copyPrompt');
  try{await navigator.clipboard.writeText(t)}catch{const r=document.createRange();r.selectNodeContents($('#promptText'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);document.execCommand('copy');$('details.prompt').open=true}
