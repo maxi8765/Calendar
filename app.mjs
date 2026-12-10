@@ -117,7 +117,7 @@ function render(){
   }
   for(const e of entries){
     const block=button('',()=>{if(suppressClick)return;detail(e,d)},'row '+(e.busy===false?'note':'event'));
-    const arrives=e.arr&&!e.all&&parts(e.end,e.arr.z).time!==parts(e.end,e.z).time?'Arrives '+parts(e.end,e.arr.z).time+' '+e.arr.name+' time':'';
+    const arrives=e.reversed?'Takes off '+parts(e.start,e.z).time+' '+cityOf(e.z)+', lands '+parts(e.end,e.arr.z).time+' '+e.arr.name+' time. Lands before it takes off on the clock.':e.arr&&!e.all&&parts(e.end,e.arr.z).time!==parts(e.end,e.z).time?'Arrives '+parts(e.end,e.arr.z).time+' '+e.arr.name+' time':'';
     block.title=(e.all?'All day':span(e.a,e.b))+' · '+e.title+(arrives?' · '+arrives:'');
     block.setAttribute('aria-label',block.title);
     if(e.all){hasAllDay=true;block.textContent=e.title+(e.dayCount?' (Day '+e.dayCount[0]+'/'+e.dayCount[1]+')':'');band.append(block);continue}
@@ -128,7 +128,8 @@ function render(){
     block.style.top=(100*e.a/1440)+'%';
     block.style.height=(100*(e.b-e.a)/1440)+'%';
     block.append(el('b','',e.title),document.createTextNode(span(e.a,e.b)));
-    if(arrives)block.append(el('span','arrives',arrives));
+    if(e.reversed){block.classList.add('reversed');block.replaceChildren(el('b','',e.title),el('span','arrives','↑ Lands '+parts(e.end,e.arr.z).time+' '+e.arr.name+', took off '+parts(e.start,e.z).time+' '+cityOf(e.z)));block.append(el('span','rev-arrow'))}
+    else if(arrives)block.append(el('span','arrives',arrives));
     block._entry=e;
     if(movable(e)){block.classList.add('movable');block.append(el('span','resize-handle'))}
     column.append(block);

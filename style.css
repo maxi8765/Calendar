@@ -209,3 +209,9 @@ details.prompt pre { white-space: pre-wrap; font: 12px/1.4 ui-monospace, Menlo, 
 .help-menu button, .help-menu .help-link { justify-self: start; border: 0; background: none; padding: 0; min-height: 0; font-weight: 500; font-size: 15px; color: #1f1f1f; text-decoration: none; cursor: pointer; text-align: left; }
 .help-menu button:hover, .help-menu .help-link:hover { text-decoration: underline; background: none; }
 .help-menu span { font-size: 13px; color: #5f6368; }
+
+/* Flight that lands before it takes off in local time: drawn from landing (top) to take-off (bottom),
+   with an upward arrow showing the clock going back */
+.time-column .row.reversed { background: repeating-linear-gradient(135deg, #1f1f1f 0 8px, #3a3a3a 8px 16px) !important; padding-right: 22px; }
+.rev-arrow { position: absolute; right: 7px; top: 6px; bottom: 6px; width: 2px; background: #fff; }
+.rev-arrow::before { content: ""; position: absolute; top: -2px; left: -5px; border: 6px solid transparent; border-bottom: 9px solid #fff; border-top: 0; }

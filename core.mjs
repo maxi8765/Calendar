@@ -20,6 +20,17 @@ export function at(d,h,z){
 }
 export function view(ev,d,z){
   if(ev.date)return d>=ev.date&&d<(ev.endDate||add(ev.date,1))?{...ev,a:ev.a??0,b:ev.b??1440,all:ev.a==null}:null;
+  // A flight into another time zone is drawn as a diary would show it: from the local take-off time
+  // to the local landing time. If it lands earlier on the clock than it took off, the block runs
+  // from landing up to take-off and is marked reversed.
+  if(ev.arr?.z&&ev.z&&!ev.floating&&Number.isFinite(ev.start)&&Number.isFinite(ev.end)){
+    const wall=(ms,zone)=>{const p=parts(ms,zone);return Date.parse(p.date+'T'+p.time+':00Z')};
+    const ws=wall(ev.start,ev.z),we=wall(ev.end,ev.arr.z),reversed=we<ws;
+    const lo=Date.parse(d+'T00:00:00Z'),hi=lo+86400000,p=Math.min(ws,we),q=Math.max(ws,we);
+    if(q<=lo||p>=hi||(q===p&&(p<lo||p>=hi)))return null;
+    const a=p<=lo?0:(p-lo)/60000,b=q>=hi?1440:(q-lo)/60000;
+    return {...ev,a,b:Math.max(a+1,b),...(reversed?{reversed:true}:{})};
+  }
   if(ev.z)z=ev.z;
  if(!ev.z&&ev.offsetMinutes!=null){
    const shift=ev.offsetMinutes*60000;

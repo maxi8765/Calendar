@@ -167,3 +167,13 @@ test('Terminals in a flight title do not upset the arrival city; descriptions ar
  const row=googleEvent(e,'me',true,'Australia/Brisbane');
  assert.equal(row.z,'Australia/Melbourne');assert.equal(row.desc,'Qantas\nSeats 22D, 22H & 22E');
 });
+
+test('A flight that lands before it takes off on the clock is drawn from landing up to take-off',()=>{
+ const z='Australia/Melbourne',sz='America/Santiago';
+ const e={start:at('2026-12-03','12:30',z),end:at('2026-12-03','11:20',sz),z,arr:{name:'Santiago',z:sz}};
+ const v=view(e,'2026-12-03','UTC');assert.deepEqual([v.a,v.b,v.reversed],[680,750,true]);
+ assert.equal(view(e,'2026-12-04','UTC'),null);
+ const q={start:at('2026-12-16','12:20',sz),end:at('2026-12-17','16:30','Australia/Sydney'),z:sz,arr:{name:'Sydney',z:'Australia/Sydney'}};
+ const w=view(q,'2026-12-16','UTC'),x=view(q,'2026-12-17','UTC');
+ assert.deepEqual([w.a,w.b,w.reversed],[740,1440,undefined]);assert.deepEqual([x.a,x.b],[0,990]);
+});
