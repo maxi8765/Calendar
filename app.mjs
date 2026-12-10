@@ -26,6 +26,8 @@ const dateFmt=new Intl.DateTimeFormat('en-AU',{day:'numeric',month:'short',timeZ
 const dayFmt=new Intl.DateTimeFormat('en-AU',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
 const format=(d,f=dateFmt)=>f.format(new Date(d+'T12:00Z'));
 const span=(a,b)=>hm(a)+'–'+hm(b);
+// Like Google, a timed event lasting a day or more sits in the all-day row on each day it covers.
+const longAsAllDay=v=>!v.all&&Number.isFinite(v.start)&&Number.isFinite(v.end)&&v.end-v.start>=86400000?{...v,all:true}:v;
 const deviceZone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone;
 // Where you are on a date: the zone most of that day's in-person events use (sessions, hotel stays,
 // flights, events saved here with a city). With none, the phone's own zone.
@@ -89,7 +91,7 @@ function render(){
   headings.append(head);allDay.append(band);grid.append(column);
   if(d===now()){head.classList.add('today');const line=el('div','now-line');line.style.top=(100*nowMinutes()/1440)+'%';column.append(line)}
   let entries;
-  try{const dz=dayZone(rows,d);entries=rows.map(e=>e.floating?view({...e,z:undefined,offsetMinutes:undefined},d,dz):view(e,d,'UTC')).filter(Boolean).sort((a,b)=>a.a-b.a||b.b-a.b)}
+  try{const dz=dayZone(rows,d);entries=rows.map(e=>e.floating?view({...e,z:undefined,offsetMinutes:undefined},d,dz):view(e,d,'UTC')).filter(Boolean).map(longAsAllDay).sort((a,b)=>a.a-b.a||b.b-a.b)}
   catch{column.append(el('p','sub','This date has no usable local clock.'));continue}
   column.dataset.date=d;
   let group=[], ends=[];
