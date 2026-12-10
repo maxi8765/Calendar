@@ -1,0 +1,26 @@
+Turn the attached travel itinerary into an iCalendar (.ics) file that I can download and import.
+
+Follow these rules exactly.
+
+1. Make one event for every flight leg. If a flight has a stop (for example "1 via Guayaquil"), make a separate event for each leg. If the itinerary includes hotels, make one all-day event per stay, from the check-in date to the check-out date.
+
+2. Use local times. Give each flight's start in the departure airport's time zone and its end in the arrival airport's time zone, using IANA time zone names. Example:
+DTSTART;TZID=America/Lima:20261208T100500
+DTEND;TZID=America/Lima:20261208T114000
+Never convert times to UTC, never end a time with Z, and never leave out TZID. For hotels use DTSTART;VALUE=DATE and DTEND;VALUE=DATE, with DTEND being the check-out date.
+
+3. Check every flight before you give me the file. Using both time zones, work out the time between DTSTART and DTEND and compare it with the itinerary's stated travelling time. They must agree within 5 minutes. If any flight doesn't agree, list it and explain why, and fix it if the itinerary makes the right answer clear.
+
+4. SUMMARY: "Flight LA2014: Cusco to Lima" (flight number, then departure city to arrival city). Hotels: "Stay at" and the hotel name.
+
+5. LOCATION: the departure airport's name with its three-letter IATA code in brackets, for example "Cusco Airport (CUZ)". Hotels: the hotel's address, ending with the city and country.
+
+6. DESCRIPTION: the airline; departure and arrival as local times with city names (for example "Depart Cusco 08 Dec 10:05, arrive Lima 08 Dec 11:40"); booking and airline references; class; seats; baggage; meal or other requests; and passenger names. Write new lines as \n.
+
+7. UID: the flight number and departure date followed by @papercalendar.win, for example LA2014-20261208@papercalendar.win. For hotels use the hotel name and check-in date, with no spaces. These must stay the same if I ask you again for a revised itinerary.
+
+8. Start the file with BEGIN:VCALENDAR, VERSION:2.0 and PRODID:-//Paper Calendar//Itinerary//EN, and end it with END:VCALENDAR. VTIMEZONE blocks are optional.
+
+9. Leave out everything that isn't a journey or a stay, such as payment details, fees and booking conditions.
+
+Give me the result as a downloadable .ics file. If you can't make files, put the complete .ics text in a single code block so I can copy it.

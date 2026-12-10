@@ -129,3 +129,34 @@ test('Flight titles give the arrival city',()=>{
  const same=googleEvent({...e,summary:'Flight to Lima (LA 2014)',location:'Cusco CUZ'},'me',true,'Australia/Brisbane',c);
  assert.equal(same.arr,undefined);
 });
+import {parseICS} from './core.mjs';
+test('An itinerary .ics with a zone per airport reads as the right local times',()=>{
+ const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Paper Calendar//Itinerary//EN',
+  'BEGIN:VEVENT','UID:QF3961-20261203@papercalendar.win','SUMMARY:Flight QF3961: Melbourne to Santiago',
+  'DTSTART;TZID=Australia/Melbourne:20261203T123000','DTEND;TZID=America/Santiago:20261203T112000',
+  'LOCATION:Melbourne Airport (MEL)','DESCRIPTION:Qantas\\nSeats 22D\\, 22H','END:VEVENT',
+  'BEGIN:VEVENT','UID:AV1638-20261210-2@papercalendar.win','SUMMARY:Flight AV1638: Guayaquil to Galápagos',
+  'DTSTART;TZID="America/Guayaquil":20261210T121000','DTEND;TZID=Pacific/Galapagos:20261210T131','5','00',
+  'LOCATION:Guayaquil Airport (GYE)','END:VEVENT',
+  'BEGIN:VEVENT','UID:HotelLaBasilica-20261208@papercalendar.win','SUMMARY:Stay at Hotel La Basílica',
+  'DTSTART;VALUE=DATE:20261208','DTEND;VALUE=DATE:20261210','END:VEVENT','END:VCALENDAR'].join('\r\n').replace('131\r\n5\r\n00','131\r\n 500');
+ const [a,b,h]=parseICS(ics);
+ assert.equal(a.startZone,'Australia/Melbourne');assert.equal(a.endZone,'America/Santiago');
+ assert.equal((a.end-a.start)/60000,12*60+50,'12 hrs 50 mins as the itinerary says');
+ assert.equal(a.description,'Qantas\nSeats 22D, 22H');
+ assert.equal(parts(b.end,'Pacific/Galapagos').time,'13:15','folded line rejoined');
+ assert.equal((b.end-b.start)/60000,125);
+ assert.deepEqual([h.allDay,h.date,h.endDate],[true,'2026-12-08','2026-12-10']);
+});
+test('Times with no zone fall back to the location; UTC times stay exact',()=>{
+ const ics='BEGIN:VEVENT\nSUMMARY:X\nLOCATION:Lima Airport (LIM)\nDTSTART:20261208T132000\nDTEND:20261208T154500\nEND:VEVENT\nBEGIN:VEVENT\nSUMMARY:Y\nDTSTART:20261208T150000Z\nEND:VEVENT';
+ const [x,y]=parseICS(ics);
+ assert.equal(x.startZone,'America/Lima');assert.equal(x.guessedZone,true);assert.equal(parts(x.start,'America/Lima').time,'13:20');
+ assert.equal(y.start,Date.parse('2026-12-08T15:00:00Z'));assert.equal(y.end-y.start,3600000);
+});
+
+test('A separate end zone on a Google event gives the arrival time',()=>{
+ const e={id:'q',summary:'Flight QF3961: Melbourne to Santiago',location:'Melbourne Airport (MEL)',start:{dateTime:'2026-12-03T12:30:00+11:00',timeZone:'Australia/Melbourne'},end:{dateTime:'2026-12-03T11:20:00-03:00',timeZone:'America/Santiago'},extendedProperties:{private:{paperCalendarZone:'Australia/Melbourne'}}};
+ const row=googleEvent(e,'me',true,'Australia/Brisbane');
+ assert.equal(row.z,'Australia/Melbourne');assert.equal(row.arr.z,'America/Santiago');assert.equal(row.arr.name,'Santiago');
+});

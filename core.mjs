@@ -85,7 +85,13 @@ export function googleEvent(e,cal,primary,calZone='',cities={}){
   const loc=(e.location||'').trim();
   const floating=!saved&&(!!e.hangoutLink||!!e.conferenceData?.entryPoints?.length||!loc||/https?:\/\/|zoom\.us|teams\.microsoft|meet\.google|webex|^(zoom|teams|google meet|meet|skype|online|virtual|video call|phone|call)\b/i.test(loc));
   if(floating)a.floating=true;
-  if(zone){const arr=floating?null:arrivalPlace(e.summary,cities);return {...a,start,end,z:zone,...(arr&&arr.z!==zone?{arr}:{})}}
+  if(zone){
+    // Arrival zone: the event's own end zone if Google has one, otherwise the destination in a flight title.
+    let arr=null;
+    if(!floating){const ez=e.end?.timeZone,fromTitle=arrivalPlace(e.summary,cities);
+      if(ez&&validZone(ez)&&ez!==zone&&ez!==calZone&&!/^(UTC|GMT|Etc\/.*)$/.test(ez))arr={name:fromTitle?.name||ez.split('/').pop().replaceAll('_',' '),z:ez};
+      else arr=fromTitle;}
+    return {...a,start,end,z:zone,...(arr&&arr.z!==zone?{arr}:{})}}
   const offset=e.start.dateTime.match(/([+-])(\d{2}):(\d{2})$/);
   const offsetMinutes=offset?(offset[1]==='-'?-1:1)*(Number(offset[2])*60+Number(offset[3])):0;
   return {...a,start,end,offsetMinutes};
@@ -141,4 +147,42 @@ export function movedTimes(ev,d0,a0,b0,d1,a1,b1){
   if(ev.z){const t=(d,m)=>m>=1440?at(add(d,1),'00:00',ev.z):at(d,hm(m),ev.z);return {start:t(d1,a1),end:t(d1,b1)}}
   const days=(Date.parse(d1+'T12:00Z')-Date.parse(d0+'T12:00Z'))/dayMS;
   return {start:ev.start+(days*1440+a1-a0)*60000,end:ev.end+(days*1440+b1-b0)*60000};
+}
+
+// Read an .ics file (for example one an AI chat made from a travel itinerary).
+// Returns events with exact start and end instants, the zone each end is written in, and the text fields.
+export function parseICS(text){
+  const lines=String(text||'').replace(/\r\n?/g,'\n').replace(/\n[ \t]/g,'').split('\n');
+  const unescape=v=>v.replace(/\\n/gi,'\n').replace(/\\([,;\\])/g,'$1');
+  const out=[];let cur=null;
+  for(const line of lines){
+    if(/^BEGIN:VEVENT$/i.test(line.trim())){cur={};continue}
+    if(/^END:VEVENT$/i.test(line.trim())){if(cur)out.push(cur);cur=null;continue}
+    if(!cur)continue;
+    const i=line.indexOf(':');if(i<1)continue;
+    const head=line.slice(0,i),value=line.slice(i+1).trim();
+    const [name,...params]=head.split(';');const key=name.toUpperCase();
+    const p={};for(const x of params){const j=x.indexOf('=');if(j>0)p[x.slice(0,j).toUpperCase()]=x.slice(j+1).replace(/^"|"$/g,'')}
+    if(key==='DTSTART'||key==='DTEND')cur[key]={value,tzid:p.TZID,date:p.VALUE==='DATE'||/^\d{8}$/.test(value)};
+    else if(['SUMMARY','LOCATION','DESCRIPTION','UID','STATUS'].includes(key))cur[key]=unescape(value);
+  }
+  const time=(d,fallbackZone)=>{
+    const m=d.value.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/);
+    if(!m)throw Error('Unreadable date '+d.value);
+    const date=`${m[1]}-${m[2]}-${m[3]}`;
+    if(d.date||!m[4])return {date};
+    const hhmm=`${m[4]}:${m[5]}`;
+    if(m[7])return {ms:Date.parse(`${date}T${hhmm}:${m[6]||'00'}Z`),zone:'UTC'};
+    const zone=d.tzid&&validZone(d.tzid)?d.tzid:fallbackZone;
+    if(!zone)return {ms:NaN,zone:'',floating:true};
+    return {ms:at(date,hhmm,zone),zone};
+  };
+  return out.filter(e=>e.DTSTART&&(e.STATUS||'').toUpperCase()!=='CANCELLED').map(e=>{
+    const fromLoc=zoneFromLocation(e.LOCATION||'');
+    const s=time(e.DTSTART,fromLoc),en=e.DTEND?time(e.DTEND,s.zone||fromLoc):null;
+    const base={uid:e.UID||'',title:e.SUMMARY||'Untitled',location:e.LOCATION||'',description:e.DESCRIPTION||''};
+    if(s.date){const end=en?.date||add(s.date,1);return {...base,allDay:true,date:s.date,endDate:end>s.date?end:add(s.date,1)}}
+    const end=en&&Number.isFinite(en.ms)?en:{ms:s.ms+3600000,zone:s.zone};
+    return {...base,allDay:false,start:s.ms,end:end.ms,startZone:s.zone,endZone:end.zone,guessedZone:!e.DTSTART.tzid&&!/Z$/.test(e.DTSTART.value)};
+  });
 }
