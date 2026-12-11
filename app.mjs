@@ -1,4 +1,4 @@
-import {findPlace,placeLabels,parseICS,add,week,parts,validZone,min,hm,at,view,googleEvent,googlePayload,googlePatch,movedTimes,saveGoogleEvent,calendarError} from './core.mjs';
+import {stayKind,stayLabels,findPlace,placeLabels,parseICS,add,week,parts,validZone,min,hm,at,view,googleEvent,googlePayload,googlePatch,movedTimes,saveGoogleEvent,calendarError} from './core.mjs';
 const $=s=>document.querySelector(s), key='flat-calendar.v1';
 const el=(tag,cls,value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!=null)e.textContent=value;return e};
 const button=(label,cb,cls)=>{const b=el('button',cls,label);b.type='button';b.onclick=cb;return b};
@@ -133,8 +133,19 @@ function render(){
  if(syncMessage&&syncMessage.startsWith('Device storage'))banner.append(' '+syncMessage);
  const rows0=[...state.events,...(state.demo?example().events:[]),...(cached?.events||[])];
  // Stays with check-in or check-out times get a small mark at that local time, like a diary note.
- const marks=[];for(const r of rows0)if(r.stay)for(const [k,label] of [['in','Check-in'],['out','Check-out']]){const t=r.stay[k];if(!t)continue;const a=min(t.time);
-  marks.push({id:r.id+'#'+k,title:label+' '+t.time+' · '+r.title.replace(/^Stay at\s+/i,''),date:t.date,endDate:add(t.date,1),a,b:Math.min(1440,a+30),busy:false,source:r.source,stayOf:r,mark:true})}
+ // A timed booking lasting a day or more (a stay, car hire or cruise) gets marks from its own start and end.
+ const marks=[];
+ for(const r of rows0){
+  let info=r.stay;
+  if(!info&&!r.date&&Number.isFinite(r.start)&&Number.isFinite(r.end)&&r.end-r.start>=86400000){
+   const kind=stayKind(r.title,r.desc);
+   if(kind){const z=r.z||calZone(r.calendar)||deviceZone(),ez=r.arr?.z||z,p0=parts(r.start,z),p1=parts(r.end,ez);info={kind,in:{date:p0.date,time:p0.time},out:{date:p1.date,time:p1.time}}}
+  }
+  if(!info)continue;
+  const [lin,lout]=stayLabels(info.kind),name=r.title.replace(/^(Stay at|Car hire:?|Car rental:?)\s+/i,'');
+  for(const [k,label] of [['in',lin],['out',lout]]){const t=info[k];if(!t)continue;const a=min(t.time);
+   marks.push({id:r.id+'#'+k,title:label+' '+t.time+' · '+name,date:t.date,endDate:add(t.date,1),a,b:Math.min(1440,a+30),busy:false,source:r.source,stayOf:r,mark:true})}
+ }
  const rows=[...rows0,...marks];
  const headings=el('div','week-head'), allDay=el('div','all-day'), grid=el('div','time-grid');
  headings.append(el('span','axis','Local time'));

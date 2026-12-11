@@ -305,8 +305,23 @@ export function placeLabels(places,countryName=c=>c){
 // Check-in and check-out times written in a stay's notes ("Check-in: Feb 12, 2027 3:00pm", "Check out 10am").
 // Times are the hotel's local clock. A missing date means the first day for check-in and the last day for check-out.
 const MONTHS={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+// Words for the start and end of a stay, a car hire or a cruise, in English, Spanish, Portuguese and French.
+const STAY_WORDS={
+ stay:{in:'check[\\s-]?in|entrada|ingreso|enregistrement|arriv[ée]e',out:'check[\\s-]?out|salida|sa[íi]da|d[ée]part',labels:['Check-in','Check-out']},
+ car:{in:'pick[\\s-]?up|collection|recogida|retiro|retirada|prise en charge',out:'drop[\\s-]?off|devoluci[óo]n|devolu[çc][ãa]o|restitution',labels:['Pick-up','Drop-off']},
+ cruise:{in:'embark(?:ation)?|embarque|embarquement',out:'disembark(?:ation)?|desembarque|d[ée]barquement',labels:['Embark','Disembark']}};
+export const stayLabels=kind=>(STAY_WORDS[kind]||STAY_WORDS.stay).labels;
+// What kind of booking a title or note describes, for events that run a day or more.
+export function stayKind(title,text=''){
+  const t=(title||'')+' '+(text||'');
+  if(/\b(car (hire|rental)|rental car|hire car|hertz|avis|europcar|sixt|budget rent|enterprise rent|thrifty|alamo)\b/i.test(t))return 'car';
+  if(/\b(cruise|crucero|croisi[èe]re|embark)/i.test(t))return 'cruise';
+  if(/\b(stay at|hotel|airbnb|resort|lodge|hostel|motel|inn|villa|apartment|accommodation|alojamiento|h[óo]tel|pousada|hostal|check[\s-]?in)\b/i.test(t))return 'stay';
+  return null;
+}
 export function stayTimes(text,first,endDate){
-  if(!/check[\s-]?(in|out)/i.test(text||''))return null;
+  const kind=stayKind('',text)==='car'?'car':stayKind('',text)==='cruise'?'cruise':'stay',words=STAY_WORDS[kind];
+  if(!new RegExp('('+words.in+'|'+words.out+')','i').test(text||''))return null;
   const year=Number(first.slice(0,4));
   const dateOf=t=>{
     // whichever comes first in the text: "Feb 12, 2027" or "12 Feb 2027"
@@ -322,9 +337,9 @@ export function stayTimes(text,first,endDate){
   const timeOf=t=>{const m=t.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)|\b([01]?\d|2[0-3]):([0-5]\d)\b/i);if(!m)return '';
     let h,mi;if(m[3]){h=+m[1]%12+(/^p/i.test(m[3])?12:0);mi=+(m[2]||0)}else{h=+m[4];mi=+m[5]}
     return h<24&&mi<60?String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0'):''};
-  const grab=kind=>{const m=text.match(new RegExp('check[\\s-]?'+kind+'\\b[^\\n]{0,60}','i'));if(!m)return null;
-    const seg=m[0].replace(/^check[\s-]?(in|out)\b[:\s]*/i,''),time=timeOf(seg);if(!time)return null;
-    const date=dateOf(seg)||(kind==='in'?first:add(endDate,-1));return {date,time}};
+  const grab=which=>{const m=text.match(new RegExp('(?:'+words[which]+')\\b[^\\n]{0,60}','i'));if(!m)return null;
+    const seg=m[0].replace(new RegExp('^(?:'+words[which]+')\\b[:\\s]*','i'),''),time=timeOf(seg);if(!time)return null;
+    const date=dateOf(seg)||(which==='in'?first:add(endDate,-1));return {date,time}};
   const ci=grab('in'),co=grab('out');
-  return ci||co?{...(ci?{in:ci}:{}),...(co?{out:co}:{})}:null;
+  return ci||co?{kind,...(ci?{in:ci}:{}),...(co?{out:co}:{})}:null;
 }
