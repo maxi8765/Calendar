@@ -642,7 +642,7 @@ async function loadCalendars(){
   if(epoch!==syncEpoch)return;
   state.calendars=items.filter(x=>x.accessRole!=='freeBusyReader'&&x.id).map(x=>({id:x.id,name:x.summaryOverride||x.summary||'Calendar',primary:x.primary===true,default:x.selected===true,canWrite:x.accessRole==='owner'||x.accessRole==='writer',tz:x.timeZone}));
   const same=prior.find(x=>x.primary)?.id===state.calendars.find(x=>x.primary)?.id&&prior.some(x=>x.primary);
-  state.selected=state.calendars.filter(x=>same?previousSelection.includes(x.id):x.primary).map(x=>x.id);
+  state.selected=state.calendars.filter(x=>same?previousSelection.includes(x.id):(x.primary||x.default)).map(x=>x.id);
   if(!same){state.cache={};state.writeTarget='';}
   state.demo=false;syncMessage='';syncing=false;persist();syncWeek();if($('#event').open)eventButtons()
  }catch(e){if(epoch!==syncEpoch)return;syncing=false;syncMessage=e.message;render()}
@@ -675,19 +675,37 @@ async function getAll(path,q={}){
  return out
 }
 $('#connect').onclick=connectGoogle;
+// Fetch one week of events from the chosen calendars.
+async function fetchWeek(keep,ids){
+  const q={timeMin:add(keep,-1)+'T00:00:00Z',timeMax:add(keep,8)+'T00:00:00Z',singleEvents:true,maxResults:2500,fields:'nextPageToken,items(id,iCalUID,originalStartTime,start,end,status,extendedProperties/private,attendees(self,responseStatus),summary,description,location,hangoutLink,conferenceData/entryPoints/entryPointType,transparency,htmlLink)'};
+  const unique=new Map();for(let i=0;i<ids.length;i+=4){const batch=await Promise.all(ids.slice(i,i+4).map(async id=>({id,events:await getAll('calendars/'+encodeURIComponent(id)+'/events',q)})));
+   for(const {id,events} of batch){const c=state.calendars.find(x=>x.id===id),p=c?.primary;for(const e of events){const row=googleEvent(e,id,p,c?.tz,cities);if(row&&(!unique.has(row.id)||p))unique.set(row.id,row)}}}
+  return [...unique.values()];
+}
+const pruneCache=()=>{for(const k of Object.keys(state.cache).sort((a,b)=>state.cache[b].checked-state.cache[a].checked).slice(24))delete state.cache[k]};
+// After the week on screen, quietly load the four weeks either side so they're ready when you move,
+// refreshing any loaded more than half an hour ago.
+let prefetching=false;
+async function prefetchAround(centre,epoch){
+ if(prefetching)return;prefetching=true;
+ try{for(const off of [7,-7,14,-14,21,-21,28,-28]){
+  if(epoch!==syncEpoch||!session.connected||centre!==monday)break;
+  const k=add(centre,off),c=state.cache[k];if(c&&Date.now()-c.checked<30*60000)continue;
+  const ids=[...state.selected];if(!ids.length)break;
+  try{const rows=await fetchWeek(k,ids);if(epoch!==syncEpoch)break;state.cache[k]={checked:Date.now(),events:rows};pruneCache();persist();if(monday===k)render()}catch{break}
+ }}finally{prefetching=false}
+}
 async function syncWeek(){
  if(syncing||!session.connected)return;
  if(!await ensureToken()){render();return}
  const keep=monday, epoch=syncEpoch, ids=[...state.selected];if(!ids.length){syncMessage='Choose at least one calendar.';render();return}
  syncing=true;syncMessage='Refreshing calendar events…';render();
  try{
-  const q={timeMin:add(keep,-1)+'T00:00:00Z',timeMax:add(keep,8)+'T00:00:00Z',singleEvents:true,maxResults:2500,fields:'nextPageToken,items(id,iCalUID,originalStartTime,start,end,status,extendedProperties/private,attendees(self,responseStatus),summary,description,location,hangoutLink,conferenceData/entryPoints/entryPointType,transparency,htmlLink)'};
-  const unique=new Map();for(let i=0;i<ids.length;i+=4){const batch=await Promise.all(ids.slice(i,i+4).map(async id=>({id,events:await getAll('calendars/'+encodeURIComponent(id)+'/events',q)})));if(epoch!==syncEpoch)return;
-   for(const {id,events} of batch){const c=state.calendars.find(x=>x.id===id),p=c?.primary;for(const e of events){const row=googleEvent(e,id,p,c?.tz,cities);if(row&&(!unique.has(row.id)||p))unique.set(row.id,row)}}}
+  const rows=await fetchWeek(keep,ids);
   if(epoch!==syncEpoch)return;
-  state.cache[keep]={checked:Date.now(),events:[...unique.values()]};
-  for(const k of Object.keys(state.cache).sort((a,b)=>state.cache[b].checked-state.cache[a].checked).slice(16))delete state.cache[k];
-  syncMessage='';persist()
+  state.cache[keep]={checked:Date.now(),events:rows};
+  pruneCache();
+  syncMessage='';persist();prefetchAround(keep,epoch)
  }catch(e){if(epoch!==syncEpoch)return;syncMessage=e.message+' Existing week snapshots were kept.'}
  finally{if(epoch===syncEpoch){syncing=false;render();if(monday!==keep&&session.connected)syncWeek()}}
 }
