@@ -216,3 +216,16 @@ test('Addresses: a country, state or province picks the right place; a single-zo
  assert.equal(zoneFromLocation('Orange Theory gym'),'');
  assert.equal(zoneFromLocation('Board room, level 3'),'');
 });
+
+test('QF15 and AS1360 (no "Flight" in the title) are drawn on their local clocks on Friday 12 Feb',()=>{
+ const qf={id:'q',summary:'QF15: Brisbane to Los Angeles',location:'Brisbane Airport, International Terminal',start:{dateTime:'2027-02-12T13:10:00+10:00',timeZone:'Australia/Brisbane'},end:{dateTime:'2027-02-13T02:05:00+10:00',timeZone:'Australia/Brisbane'}};
+ const r=googleEvent(qf,'nic',false,'Australia/Sydney');
+ assert.equal(r.z,'Australia/Brisbane');assert.equal(r.arr.z,'America/Los_Angeles');
+ const fri=view(r,'2027-02-12','UTC');assert.deepEqual([fri.a,fri.b,fri.reversed],[485,790,true]);
+ assert.equal(view(r,'2027-02-13','UTC'),null,'nothing on Saturday 13th');
+ const as={id:'a',summary:'AS1360: Los Angeles to San José del Cabo',location:'Los Angeles International Airport, Terminal 6',start:{dateTime:'2027-02-13T05:56:00+10:00',timeZone:'America/Los_Angeles'},end:{dateTime:'2027-02-13T08:29:00+10:00',timeZone:'America/Los_Angeles'}};
+ const s=googleEvent(as,'nic',false,'Australia/Sydney');
+ assert.equal(s.arr.z,'America/Mazatlan');
+ const v=view(s,'2027-02-12','UTC');assert.deepEqual([v.a,v.b],[716,929],'11:56 to 15:29 local');
+ assert.equal(arrivalPlace('Team meeting to Sydney office'),null);
+});

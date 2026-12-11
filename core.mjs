@@ -117,12 +117,21 @@ export function placeFromText(loc,cities={}){
 // For a flight between time zones, find the destination from the title, as you'd write
 // "arrive Quito 15:45" in a diary. Titles look like "Flight to Lima (LA 2014)" or "Flight LA2382: Lima to Quito".
 export function arrivalPlace(summary,cities={}){
-  if(!/\bflight\b/i.test(summary||''))return null;
+  // A flight: the word "flight", a plane symbol, or a flight number at the start ("QF15: Brisbane to Los Angeles").
+  if(!/\bflight\b|✈/i.test(summary||'')&&!/^\s*([A-Z]{2}|[A-Z]\d|\d[A-Z])\s?\d{1,4}\b/.test(summary||''))return null;
   const m=summary.match(/\bto\s+([^()\-–,:|]+?)(?:\s*[(\-–,:|]|$)/gi);
   if(!m)return null;
   const name=m[m.length-1].replace(/^to\s+/i,'').replace(/[\s(\-–,:|]+$/,'').replace(/\s+(T\s?[0-9A-Z]{1,2}|Terminal\s+\S+)$/i,'').trim();
-  const z=zoneFromLocation(name,cities);
+  // In a flight title the destination is a place name, so a smaller city (San José del Cabo) counts too.
+  const z=zoneFromLocation(name,cities)||cityZone(name);
   return z?{name,z}:null;
+}
+// The zone of a place name on its own: unique, or the major city of that name.
+export function cityZone(name){
+  if(!placeIndex)buildIndexes();
+  const list=placeIndex.get(foldT(name).replace(/\s+/g,' ').trim())||[];
+  const zs=[...new Set(list.map(e=>e.z))];if(zs.length===1)return zs[0];
+  const m=[...new Set(list.filter(e=>e.major).map(e=>e.z))];return m.length===1?m[0]:'';
 }
 // Google descriptions can be plain text or simple HTML. Keep the text and its line breaks.
 export function plainText(s){
