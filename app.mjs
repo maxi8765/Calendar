@@ -57,6 +57,7 @@ function withDayCount(v,e,d,dz){
  return total>1&&at>=1&&at<=total?{...v,dayCount:[at,total]}:v;
 }
 const longAsAllDay=v=>!v.all&&Number.isFinite(v.start)&&Number.isFinite(v.end)&&v.end-v.start>=86400000?{...v,all:true}:v;
+const foldWords=t=>(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 const deviceZone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone;
 // Where you are on a date: the zone most of that day's in-person events use (sessions, hotel stays,
 // flights, events saved here with a city). With none, the phone's own zone.
@@ -133,6 +134,12 @@ function render(){
  if(syncMessage&&syncMessage.startsWith('Device storage'))banner.append(' '+syncMessage);
  const rows0=[...state.events,...(state.demo?example().events:[]),...(cached?.events||[])];
  // Stays with check-in or check-out times get a small mark at that local time, like a diary note.
+ // No mark when that day already has your own event for it ("Hotel check-in: Angermeyer Waterfront Inn").
+ const sig=t=>new Set(foldWords(t).filter(w=>w.length>=4&&!/^(stay|hotel|check|estimated|time|from|with)$/.test(w)));
+ function hasOwnMark(rows,stay,date,label,name){
+  const want=new RegExp(label.replace(/-/,'[\\s-]?'),'i'),words=sig(name);
+  return rows.some(o=>o!==stay&&!o.mark&&want.test(o.title)&&(o.date===date||(Number.isFinite(o.start)&&parts(o.start,o.z||calZone(o.calendar)||deviceZone()).date===date))&&(!words.size||[...sig(o.title)].some(w=>words.has(w))));
+ }
  // A timed booking lasting a day or more (a stay, car hire or cruise) gets marks from its own start and end.
  const marks=[];
  for(const r of rows0){
@@ -148,8 +155,8 @@ function render(){
    if(!info.out&&last>r.date)info.out={date:last,time:'11:00',assumed:true};
   }
   if(!info)continue;
-  const [lin,lout]=stayLabels(info.kind),name=r.title.replace(/^(Stay at|Car hire:?|Car rental:?)\s+/i,'');
-  for(const [k,label] of [['in',lin],['out',lout]]){const t=info[k];if(!t)continue;const a=min(t.time);
+  const [lin,lout]=stayLabels(info.kind),name=r.title.replace(/^(Stay at|Stay:|Car hire:?|Car rental:?)\s*/i,'');
+  for(const [k,label] of [['in',lin],['out',lout]]){const t=info[k];if(!t||hasOwnMark(rows0,r,t.date,label,name))continue;const a=min(t.time);
    marks.push({id:r.id+'#'+k,title:label+' '+(t.assumed?'~':'')+t.time+' · '+name,date:t.date,endDate:add(t.date,1),a,b:Math.min(1440,a+30),busy:false,source:r.source,stayOf:r,mark:true})}
  }
  const rows=[...rows0,...marks];
