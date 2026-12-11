@@ -205,3 +205,14 @@ test('Places with the same name: major city by default, country or region picks 
  assert.equal(findPlace('Quito',places,cn).z,'America/Guayaquil');
  assert.equal(findPlace('America/Lima',places,cn).z,'America/Lima');
 });
+test('Addresses: a country, state or province picks the right place; a single-zone country covers small towns',()=>{
+ assert.equal(zoneFromLocation('Sydney NS, Canada'),'America/Glace_Bay');
+ assert.equal(zoneFromLocation('123 George St, Sydney NSW 2000'),'Australia/Sydney');
+ assert.equal(zoneFromLocation('Ollantaytambo, Peru'),'America/Lima');
+ assert.equal(zoneFromLocation('London, Ontario'),'America/Toronto');
+ assert.equal(zoneFromLocation('Cambridge, MA'),'America/New_York');
+ assert.equal(zoneFromLocation('Perth, Scotland'),'Europe/London');
+ assert.equal(zoneFromLocation('Venezuela N8-26 Manabí, Centro Histórico, 170130 Quito, Ecuador'),'America/Guayaquil');
+ assert.equal(zoneFromLocation('Orange Theory gym'),'');
+ assert.equal(zoneFromLocation('Board room, level 3'),'');
+});
