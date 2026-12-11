@@ -1,11 +1,27 @@
-import {parseICS,add,week,parts,validZone,min,hm,at,view,googleEvent,googlePayload,googlePatch,movedTimes,saveGoogleEvent,calendarError} from './core.mjs';
+import {findPlace,placeLabels,parseICS,add,week,parts,validZone,min,hm,at,view,googleEvent,googlePayload,googlePatch,movedTimes,saveGoogleEvent,calendarError} from './core.mjs';
 const $=s=>document.querySelector(s), key='flat-calendar.v1';
 const el=(tag,cls,value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!=null)e.textContent=value;return e};
 const button=(label,cb,cls)=>{const b=el('button',cls,label);b.type='button';b.onclick=cb;return b};
 const cities={'Brisbane':'Australia/Brisbane','Melbourne':'Australia/Melbourne','Sydney':'Australia/Sydney','Lima':'America/Lima','Cusco':'America/Lima','Santiago':'America/Santiago','Quito':'America/Guayaquil','Guayaquil':'America/Guayaquil','Galápagos':'Pacific/Galapagos','Auckland':'Pacific/Auckland','Singapore':'Asia/Singapore','Tokyo':'Asia/Tokyo','Hong Kong':'Asia/Hong_Kong','Dubai':'Asia/Dubai','London':'Europe/London','Paris':'Europe/Paris','New York':'America/New_York','Los Angeles':'America/Los_Angeles','Chicago':'America/Chicago'};
 Object.keys(cities).forEach(x=>{const o=el('option');o.value=x;$('#zones').append(o)});
 for(const x of Intl.supportedValuesOf?.('timeZone')||[]){const o=el('option');o.value=x;$('#zones').append(o)}
-const place=s=>{s=s.trim();const k=Object.keys(cities).find(k=>k.toLowerCase()===s.toLowerCase());if(k)return {name:k,z:cities[k]};if(s&&validZone(s))return {name:s.split('/').pop().replaceAll('_',' '),z:s};throw Error('Choose a city or enter a time zone such as Europe/Berlin.')};
+// Places: the full list (about 7,000 cities with country and zone) loads when the event form first opens.
+let placeList=null;
+const regionNames=(()=>{try{return new Intl.DisplayNames(['en'],{type:'region'})}catch{return null}})();
+const countryName=cc=>{try{return regionNames?.of(cc)||cc}catch{return cc}};
+async function loadPlaces(){
+ if(placeList)return;
+ try{const m=await import('./places.mjs');placeList=m.places;
+  const dl=$('#zones'),seen=new Set([...dl.options].map(o=>o.value)),frag=document.createDocumentFragment();
+  for(const label of placeLabels(placeList,countryName)){if(seen.has(label))continue;seen.add(label);const o=document.createElement('option');o.value=label;frag.append(o)}
+  dl.prepend(frag);
+ }catch{}
+}
+const place=s=>{s=s.trim();
+ if(placeList){try{const r=findPlace(s,placeList,countryName);return {name:r.label,z:r.z,others:r.others}}catch(x){if(!/^Couldn’t find/.test(x.message))throw x}}
+ const k=Object.keys(cities).find(k=>k.toLowerCase()===s.toLowerCase());if(k)return {name:k,z:cities[k]};
+ if(s&&validZone(s))return {name:s.split('/').pop().replaceAll('_',' '),z:s};
+ throw Error('Couldn’t find '+s+'. Try the city and country, for example "Sydney, Australia".')};
 let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
 const base={demo:true,events:[],clientId:'',cache:{},calendars:[],selected:[],writePreferred:false,writeTarget:"",pendingWrite:null};
 const state={...base,...saved};
@@ -234,8 +250,18 @@ function openEvent(d,a='09:00',b='10:00',ev){editGoogle=ev?.source==='Google'?ev
  const nice=z=>{if(!z||!validZone(z))return z||'';const c=z.split('/').pop().replaceAll('_',' ');return cities[c]===z?c:z};
  f.allDay.checked=allDay;f.date.value=d;f.endDate.value=ed;f.start.value=a;f.end.value=b;f.eventPlace.value=nice(where);f.endPlace.value=nice(endWhere);
  ef.classList.toggle('all-day',allDay);ef.classList.toggle('editing',!!ev);
+ placeNote(f.eventPlace);placeNote(f.endPlace);loadPlaces().then(()=>{placeNote(f.eventPlace);placeNote(f.endPlace)});
  ef.querySelector('h2').textContent=ev?'Edit event':'Add an event';err(ef,pending?'An earlier Google save wasn’t confirmed. Save again to check it first.':'');eventButtons();$('#event').showModal()}
 f.allDay.onchange=()=>ef.classList.toggle('all-day',f.allDay.checked);
+// Under each place box, say which place and time zone the app has understood, and any others with that name.
+function placeNote(input){
+ const note=ef.querySelector('.place-note[data-for="'+input.name+'"]');if(!note)return;
+ const v=input.value.trim();if(!v){note.textContent='';return}
+ try{const p=place(v),t=new Intl.DateTimeFormat('en-AU',{timeZone:p.z,timeZoneName:'short'}).formatToParts(new Date()).find(x=>x.type==='timeZoneName')?.value||p.z;
+  note.textContent=p.name+' · '+t+(p.others?.length?' · Not this one? Also '+p.others.slice(0,2).join('; '):'');note.classList.remove('bad')}
+ catch(x){note.textContent=x.message;note.classList.add('bad')}
+}
+for(const inp of [f.eventPlace,f.endPlace])inp.addEventListener('input',()=>placeNote(inp));
 f.date.onchange=()=>{if(!f.endDate.value||f.endDate.value<f.date.value)f.endDate.value=f.date.value};
 $('#eventOpen').onclick=()=>openEvent(focus);
 $('#newEvent').onclick=()=>openEvent(focus);

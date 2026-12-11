@@ -217,3 +217,29 @@ export function parseICS(text){
     return {...base,allDay:false,start:s.ms,end:end.ms,startZone:s.zone,endZone:end.zone,guessedZone:!e.DTSTART.tzid&&!/Z$/.test(e.DTSTART.value)};
   });
 }
+
+// Find the place someone typed. Accepts "Sydney", "Sydney, Australia", "Sydney, Nova Scotia, Canada" or a time zone.
+// A bare name that several places share goes to the major city whose time zone is named after it
+// (Sydney to Australia/Sydney); if none is, the person is asked to choose.
+const fold=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+export function findPlace(input,places,countryName=c=>c){
+  const s=input.trim();if(!s)throw Error('Enter a place.');
+  if(validZone(s)&&s.includes('/'))return {label:s,z:s};
+  const [head,...rest]=s.split(',').map(x=>x.trim()).filter(Boolean);
+  const name=fold(head),hints=rest.map(fold);
+  let found=places.filter(p=>fold(p.name)===name);
+  if(hints.length)found=found.filter(p=>hints.every(h=>fold(countryName(p.cc)).startsWith(h)||fold(p.cc)===h||fold(p.region).startsWith(h)));
+  const label=p=>{const dup=places.filter(q=>fold(q.name)===fold(p.name)).length>1;return [p.name,dup&&p.region&&fold(p.region)!==fold(p.name)?p.region:'',countryName(p.cc)].filter(Boolean).join(', ')};
+  const zonesFound=[...new Set(found.map(p=>p.z))];
+  if(zonesFound.length===1)return {label:label(found[0]),z:found[0].z};
+  if(zonesFound.length>1){
+    const major=found.filter(p=>fold(p.z.split('/').pop().replaceAll('_',' '))===name);
+    if(!hints.length&&new Set(major.map(p=>p.z)).size===1)return {label:label(major[0]),z:major[0].z,others:found.filter(p=>p.z!==major[0].z).map(label)};
+    throw Error('There’s more than one '+head+'. Choose one: '+found.slice(0,4).map(label).join('; ')+'.');
+  }
+  throw Error('Couldn’t find '+s+'. Try the city and country, for example "Sydney, Australia".');
+}
+export function placeLabels(places,countryName=c=>c){
+  const count={};for(const p of places){const k=fold(p.name);count[k]=(count[k]||0)+1}
+  return places.map(p=>[p.name,count[fold(p.name)]>1&&p.region&&fold(p.region)!==fold(p.name)?p.region:'',countryName(p.cc)].filter(Boolean).join(', '));
+}

@@ -191,3 +191,17 @@ test('A URL line in an .ics goes into the notes',()=>{
  const [h]=parseICS('BEGIN:VEVENT\nSUMMARY:Stay at Hotel La Basílica\nDTSTART;VALUE=DATE:20261208\nDTEND;VALUE=DATE:20261210\nURL:https://hotellabasilica.com\nDESCRIPTION:Check-in 14:00\nEND:VEVENT');
  assert.equal(h.description,'Check-in 14:00\nhttps://hotellabasilica.com');
 });
+import {findPlace} from './core.mjs';
+import {places} from './places.mjs';
+test('Places with the same name: major city by default, country or region picks the other, otherwise ask',()=>{
+ const cn=c=>({AU:'Australia',CA:'Canada',CL:'Chile',DO:'Dominican Republic',US:'United States',GB:'United Kingdom',PE:'Peru'}[c]||c);
+ const s=findPlace('Sydney',places,cn);assert.equal(s.z,'Australia/Sydney');assert.equal(s.label,'Sydney, New South Wales, Australia');assert.ok(s.others.some(o=>/Canada/.test(o)));
+ assert.equal(findPlace('Sydney, Canada',places,cn).z,'America/Glace_Bay');
+ assert.equal(findPlace('sydney, nova scotia',places,cn).z,'America/Glace_Bay');
+ assert.equal(findPlace('Santiago',places,cn).z,'America/Santiago');
+ assert.equal(findPlace('Lima',places,cn).z,'America/Lima');
+ assert.throws(()=>findPlace('Cambridge',places,cn),/more than one Cambridge/);
+ assert.equal(findPlace('Cambridge, United Kingdom',places,cn).z,'Europe/London');
+ assert.equal(findPlace('Quito',places,cn).z,'America/Guayaquil');
+ assert.equal(findPlace('America/Lima',places,cn).z,'America/Lima');
+});
