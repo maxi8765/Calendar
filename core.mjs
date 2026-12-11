@@ -114,12 +114,19 @@ export function googleEvent(e,cal,primary,calZone='',cities={}){
   const offsetMinutes=offset?(offset[1]==='-'?-1:1)*(Number(offset[2])*60+Number(offset[3])):0;
   return {...a,start,end,offsetMinutes};
 }
-export function googlePayload({title,start,end,z},id){
-  if(!/^[0-9a-v]{5,1024}$/.test(id)||!title.trim()||!validZone(z)||!Number.isFinite(start)||!Number.isFinite(end)||end<=start)throw Error('Check the title, date and local time.');
-  return {id,summary:title,extendedProperties:{private:{paperCalendarZone:z}},start:{dateTime:new Date(start).toISOString(),timeZone:z},end:{dateTime:new Date(end).toISOString(),timeZone:z}};
+const isDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'');
+// A new Google event. All-day events use dates; timed ones keep the start place's zone,
+// and the arrival place's zone for the end when it ends somewhere else (a flight).
+export function googlePayload({title,start,end,z,endZ,allDay,date,endDate},id){
+  if(!/^[0-9a-v]{5,1024}$/.test(id)||!title.trim())throw Error('Check the title, date and local time.');
+  if(allDay){if(!isDate(date)||!isDate(endDate)||endDate<=date)throw Error('Check the dates.');return {id,summary:title,start:{date},end:{date:endDate}}}
+  const ez=endZ||z;
+  if(!validZone(z)||!validZone(ez)||!Number.isFinite(start)||!Number.isFinite(end)||end<=start)throw Error('Check the title, date and local time.');
+  return {id,summary:title,extendedProperties:{private:{paperCalendarZone:z}},start:{dateTime:new Date(start).toISOString(),timeZone:z},end:{dateTime:new Date(end).toISOString(),timeZone:ez}};
 }
 export function confirmedGoogleEvent(e,p){
-  return e?.status!=='cancelled'&&e?.id===p.id&&e.summary===p.summary&&Date.parse(e.start?.dateTime)===Date.parse(p.start.dateTime)&&Date.parse(e.end?.dateTime)===Date.parse(p.end.dateTime);
+  const same=(x,y)=>y?.date?x?.date===y.date:Date.parse(x?.dateTime)===Date.parse(y?.dateTime);
+  return e?.status!=='cancelled'&&e?.id===p.id&&e.summary===p.summary&&same(e.start,p.start)&&same(e.end,p.end);
 }
 // On a retry, look up the exact ID before writing anything. A lost response may have followed a successful save.
 export async function calendarError(response, operation, advice = '') {
@@ -155,10 +162,14 @@ export async function saveGoogleEvent({request,path,payload,retry}){
 }
 
 // Body for changing an existing Google event. The event keeps the time zone of the place it happens.
-export function googlePatch({title,start,end,z}){
-  if(!title.trim()||!Number.isFinite(start)||!Number.isFinite(end)||end<=start||(z&&!validZone(z)))throw Error('Check the title, date and local time.');
-  const t=x=>({dateTime:new Date(x).toISOString(),...(z?{timeZone:z}:{})});
-  return {summary:title,start:t(start),end:t(end),...(z?{extendedProperties:{private:{paperCalendarZone:z}}}:{})};
+export function googlePatch({title,start,end,z,endZ,allDay,date,endDate}){
+  if(!title.trim())throw Error('Enter an event title.');
+  if(allDay){if(!isDate(date)||!isDate(endDate)||endDate<=date)throw Error('Check the dates.');
+    return {summary:title,start:{date,dateTime:null,timeZone:null},end:{date:endDate,dateTime:null,timeZone:null}}}
+  const ez=endZ||z;
+  if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start||(z&&!validZone(z))||(ez&&!validZone(ez)))throw Error('Check the title, date and local time.');
+  const t=(x,zone)=>({dateTime:new Date(x).toISOString(),date:null,...(zone?{timeZone:zone}:{})});
+  return {summary:title,start:t(start,z),end:t(end,ez),...(z?{extendedProperties:{private:{paperCalendarZone:z}}}:{})};
 }
 // New start and end after dragging an event from (d0,a0,b0) to (d1,a1,b1), in minutes of that day's clock at the event's place.
 export function movedTimes(ev,d0,a0,b0,d1,a1,b1){

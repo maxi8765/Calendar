@@ -104,7 +104,7 @@ function render(){
   headings.append(head);allDay.append(band);grid.append(column);
   if(d===now()){head.classList.add('today');const line=el('div','now-line');line.style.top=(100*nowMinutes()/1440)+'%';column.append(line)}
   let entries;
-  try{const dz=dayZone(rows,d);entries=rows.map(e=>{const v=e.floating?view({...e,z:undefined,offsetMinutes:undefined},d,dz):view(e,d,'UTC');return v&&withDayCount(longAsAllDay(v),e,d,dz)}).filter(Boolean).sort((a,b)=>a.a-b.a||b.b-a.b)}
+  try{const dz=dayZone(rows,d);entries=rows.map(e=>{const v=e.floating?view({...e,zHome:e.z,z:undefined,offsetMinutes:undefined},d,dz):view(e,d,'UTC');return v&&withDayCount(longAsAllDay(v),e,d,dz)}).filter(Boolean).sort((a,b)=>a.a-b.a||b.b-a.b)}
   catch{column.append(el('p','sub','This date has no usable local clock.'));continue}
   column.dataset.date=d;
   let group=[], ends=[];
@@ -180,24 +180,39 @@ function eventButtons(){
  for(const x of [$('#saveEvent'),$('#localSave'),$('#toGoogle'),target])x.disabled=writing;
 }
 let editGoogle=null;
-function openEvent(d,a='09:00',b='10:00',ev){editGoogle=ev?.source==='Google'?ev:null;const pending=!ev&&canWrite()?pendingWrite:null;if(pending){({d,a,b}=pending.fields)}if(b==='24:00')b='23:59';editId=ev?.id||pending?.localId;ef.reset();f.title.value=ev?.title||pending?.fields.title||'';f.date.value=d;f.start.value=a;f.end.value=b;f.eventPlace.value=ev?.place||ev?.z||(editGoogle?calZone(ev.calendar):'')||pending?.fields.place||pending?.fields.z||'';ef.querySelector('h2').textContent=ev?'Edit event':'Add an event';err(ef,pending?'An earlier Google save wasn’t confirmed. Save again to check it first.':'');eventButtons();$('#event').showModal()}
+function openEvent(d,a='09:00',b='10:00',ev){editGoogle=ev?.source==='Google'?ev:null;const pending=!ev&&canWrite()?pendingWrite:null;if(pending){({d,a,b}=pending.fields)}if(b==='24:00')b='23:59';editId=ev?.id||pending?.localId;ef.reset();
+ f.title.value=ev?.title||pending?.fields.title||'';
+ let allDay=false,ed=pending?.fields.ed||d,where=ev?.place||ev?.z||ev?.zHome||(editGoogle?calZone(ev.calendar):'')||pending?.fields.place||pending?.fields.z||'',endWhere=pending?.fields.endPlace||'';
+ if(ev?.date&&(ev.all||ev.a==null)){allDay=true;d=ev.date;ed=add(ev.endDate||add(ev.date,1),-1)}
+ else if(ev?.date){d=ev.date;ed=ev.date}
+ else if(editGoogle&&Number.isFinite(ev.start)){const zs=ev.z||ev.zHome||calZone(ev.calendar)||deviceZone(),ez=ev.arr?.z||zs,s0=parts(ev.start,zs),s1=parts(ev.end,ez);d=s0.date;a=s0.time;ed=s1.date;b=s1.time;where=ev.z||ev.zHome||where;endWhere=ev.arr?.z||''}
+ const nice=z=>{if(!z||!validZone(z))return z||'';const c=z.split('/').pop().replaceAll('_',' ');return cities[c]===z?c:z};
+ f.allDay.checked=allDay;f.date.value=d;f.endDate.value=ed;f.start.value=a;f.end.value=b;f.eventPlace.value=nice(where);f.endPlace.value=nice(endWhere);
+ ef.classList.toggle('all-day',allDay);ef.classList.toggle('editing',!!ev);
+ ef.querySelector('h2').textContent=ev?'Edit event':'Add an event';err(ef,pending?'An earlier Google save wasn’t confirmed. Save again to check it first.':'');eventButtons();$('#event').showModal()}
+f.allDay.onchange=()=>ef.classList.toggle('all-day',f.allDay.checked);
+f.date.onchange=()=>{if(!f.endDate.value||f.endDate.value<f.date.value)f.endDate.value=f.date.value};
 $('#eventOpen').onclick=()=>openEvent(focus);
 $('#newEvent').onclick=()=>openEvent(focus);
 $('#viewToggle').onclick=()=>{const v=$('#calendarView');v.value=v.value==='day'?'week':'day';v.dispatchEvent(new Event('change'))};
 function eventData(forGoogle=true){
- const title=f.title.value.trim(),d=f.date.value,a=f.start.value,b=f.end.value;
+ const title=f.title.value.trim(),d=f.date.value,ed=f.endDate.value||d,allDay=f.allDay.checked;
  if(!title)throw Error('Enter an event title.');
- if(b<=a)throw Error('End time must be after start time on the same day.');
- const location=f.eventPlace.value.trim();
+ if(!d)throw Error('Choose a start date.');
+ if(ed<d)throw Error('The end date can’t be before the start date.');
+ if(allDay)return {title,allDay:true,d,ed,date:d,endDate:add(ed,1)};
+ const a=f.start.value,b=f.end.value;if(!a||!b)throw Error('Enter a start and end time.');
+ const location=f.eventPlace.value.trim(),endPlace=f.endPlace.value.trim();
  if(forGoogle&&!location)throw Error('Enter the city where this event happens before saving to Google.');
- const z=location?place(location).z:undefined;
- const data={title,d,a,b,place:location,z};
- if(forGoogle){data.start=at(d,a,z);data.end=at(d,b,z)}
- return data;
+ const z=location?place(location).z:undefined,endZ=endPlace?place(endPlace).z:z;
+ if(!forGoogle){if(ed!==d)throw Error('Events kept only here can’t run past midnight. Use Save to both.');if(b<=a)throw Error('End time must be after start time.');return {title,d,a,b,ed,place:location,z}}
+ const start=at(d,a,z),end=at(ed,b,endZ);
+ if(end<=start)throw Error(endZ!==z?'The arrival must be after the departure. Check the end date.':'The end must be after the start. For an overnight event, change the end date.');
+ return {title,d,a,b,ed,place:location,z,endPlace,endZ,start,end};
 }
-function saveLocal(){if(!ef.reportValidity()||writing)return;try{const {title,d,a,b,place,z}=eventData(false);
- const row={title,source:'Flat Calendar',id:editId||crypto.randomUUID(),date:d,a:min(a),b:min(b),place,z};
- state.events=state.events.filter(x=>x.id!==row.id);state.events.push(row);state.demo=false;persist();$('#event').close();setFocus(d);
+function saveLocal(){if(!ef.reportValidity()||writing)return;try{const data=eventData(false);
+ const row=data.allDay?{title:data.title,source:'Flat Calendar',id:editId||crypto.randomUUID(),date:data.d,endDate:data.endDate}:{title:data.title,source:'Flat Calendar',id:editId||crypto.randomUUID(),date:data.d,a:min(data.a),b:min(data.b),place:data.place,z:data.z};
+ state.events=state.events.filter(x=>x.id!==row.id);state.events.push(row);state.demo=false;persist();$('#event').close();setFocus(data.d);
 }catch(x){err(ef,x.message)}}
 $('#localSave').onclick=saveLocal;
 ef.onsubmit=async e=>{
@@ -241,16 +256,17 @@ ef.onsubmit=async e=>{
  finally{writing=false;eventButtons()}
 };
 $('#toGoogle').onclick=()=>{if(!ef.reportValidity())return;try{const e=eventData(),stamp=x=>new Date(x).toISOString().replace(/[-:]|\.\d{3}/g,'');
- const q=new URLSearchParams({action:'TEMPLATE',text:e.title,dates:stamp(e.start)+'/'+stamp(e.end),ctz:e.z});
+ const q=new URLSearchParams({action:'TEMPLATE',text:e.title,dates:e.allDay?e.date.replaceAll('-','')+'/'+e.endDate.replaceAll('-',''):stamp(e.start)+'/'+stamp(e.end),...(e.allDay?{}:{ctz:e.z})});
  window.open('https://calendar.google.com/calendar/render?'+q,'_blank','noopener,noreferrer');
 }catch(e){err(ef,e.message)}};
 function detail(e,d){$('#detailTitle').textContent=e.title;{const box=$('#detailDesc');box.textContent=e.desc||'';box.hidden=!e.desc}$('#detailTime').textContent=(e.all?'All day':span(e.a,e.b))+' · '+format(d,dayFmt)+(e.place||e.z?' · '+(e.place||e.z):'')+' · '+(e.source==='Flat Calendar'?'Paper Calendar':e.source);
  if(!e.all&&!e.floating&&e.z&&Number.isFinite(e.start)&&Number.isFinite(e.end)&&(e.arr||!wholeDay(e))){const az=e.arr?.z||e.z,s0=parts(e.start,e.z),s1=parts(e.end,az);$('#detailTime').textContent=format(s0.date,dayFmt)+' '+s0.time+' '+cityOf(e.z)+' → '+(s1.date!==s0.date?format(s1.date,dayFmt)+' ':'')+s1.time+' '+cityOf(az)+' · '+hm2(Math.round((e.end-e.start)/60000))}
  const a=$('#detailActions');a.replaceChildren(); if(e.source==='Flat Calendar'){
- a.append(button('Edit or save to Google',()=>{$('#detail').close();openEvent(d,hm(e.a),hm(e.b),e)}),button('Delete',()=>{if(!confirm('Delete this local event?'))return;state.events=state.events.filter(x=>x.id!==e.id);persist();$('#detail').close();render()}));
+ a.append(button('Edit or save to Google',()=>{$('#detail').close();openEvent(d,hm(e.a??540),hm(Math.min(e.b??600,1439)),e)}),button('Delete',()=>{if(!confirm('Delete this local event?'))return;state.events=state.events.filter(x=>x.id!==e.id);persist();$('#detail').close();render()}));
  }else if(e.source==='Google'){
+  if(e.gid&&!state.calendars.find(c=>c.id===e.calendar)?.canWrite)a.append(el('span','sub','View only: '+(state.calendars.find(c=>c.id===e.calendar)?.name||'this calendar')+' can’t be changed from your account.'));
   if(e.gid&&state.calendars.find(c=>c.id===e.calendar)?.canWrite){
-   if(!e.all&&wholeDay(e))a.append(button('Edit',()=>{$('#detail').close();openEvent(d,hm(e.a),hm(e.b),e)}));
+   a.append(button('Edit',()=>{$('#detail').close();openEvent(d,hm(e.a),hm(Math.min(e.b,1439)),e)}));
    a.append(button('Delete',async()=>{if(!confirm('Delete this event from Google Calendar?'))return;try{await deleteGoogle(e);$('#detail').close()}catch(x){$('#detailTime').textContent=x.message}}));
   }
  }
@@ -263,13 +279,13 @@ const movable=e=>!e.all&&(e.source==='Flat Calendar'||(e.source==='Google'&&!!e.
 function flash(message){const s=$('#savedStatus');s.textContent=message;setTimeout(()=>{if(s.textContent===message)s.textContent=''},9000)}
 async function gcall(path,opt={}){if(!await ensureToken())throw Error(syncMessage||'Connect Google again.');return fetch('https://www.googleapis.com/calendar/v3/'+path,{...opt,cache:'no-store',referrerPolicy:'no-referrer',headers:{Authorization:'Bearer '+token,...(opt.body?{'Content-Type':'application/json'}:{})},signal:AbortSignal.timeout(15000)})}
 function cacheRows(fn){for(const k of Object.keys(state.cache))state.cache[k].events=fn(state.cache[k].events)}
-async function updateGoogle(e,{title,start,end,z}){
+async function updateGoogle(e,data){const {title,start,end,z}=data;
  if(!canWrite())throw Error('Connect Google in the Google panel to change Google events.');
  const cal=state.calendars.find(c=>c.id===e.calendar);
  if(!cal?.canWrite)throw Error('You can’t change events in '+(cal?.name||'this calendar')+'.');
- const body=googlePatch({title,start,end,z});
+ const body=googlePatch(data);
  const before=JSON.stringify(state.cache);
- cacheRows(rows=>rows.map(r=>r.id===e.id?{...r,title,start,end,...(z?{z,offsetMinutes:undefined}:{})}:r));render();
+ if(!data.allDay&&!e.date)cacheRows(rows=>rows.map(r=>r.id===e.id?{...r,title,start,end,...(z?{z,offsetMinutes:undefined}:{})}:r));render();
  try{
   const r=await gcall('calendars/'+encodeURIComponent(cal.id)+'/events/'+encodeURIComponent(e.gid),{method:'PATCH',body:JSON.stringify(body)});
   if(r.status===401){token='';expires=0}
@@ -337,11 +353,11 @@ let swipe=null;
 const swipeParts=()=>[...$('#days').children];
 function swipeMove(x){for(const n of swipeParts())n.style.transform=x?'translateX('+x+'px)':''}
 $('#days').addEventListener('touchstart',ev=>{
- if(ev.touches.length!==1){swipe=null;return}
+ if(ev.touches.length!==1){if(swipe)swipeMove(0);swipe=null;return}
  const t=ev.touches[0];swipe={x0:t.clientX,y0:t.clientY,t0:Date.now(),dx:0,mode:''};
 },{passive:true});
 $('#days').addEventListener('touchmove',ev=>{
- if(!swipe||drag?.active){swipe=null;swipeMove(0);return}
+ if(!swipe||drag?.active||ev.touches.length>1){if(swipe)swipeMove(0);swipe=null;return}
  const t=ev.touches[0],dx=t.clientX-swipe.x0,dy=t.clientY-swipe.y0;
  if(!swipe.mode){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;swipe.mode=Math.abs(dx)>Math.abs(dy)?'x':'y'}
  if(swipe.mode!=='x')return;
@@ -355,6 +371,34 @@ $('#days').addEventListener('touchend',()=>{
  for(const n of swipeParts()){n.style.transition='transform .12s ease-in';n.style.transform='translateX('+(-dir*$('#days').clientWidth)+'px)'}
  setTimeout(()=>setFocus(add(focus,dir*periodLength())),120);
 });
+// Pinch with two fingers (or ctrl + scroll / trackpad pinch) to stretch or squeeze the hours, like Google.
+// The time between your fingers stays where it is. The zoom is remembered.
+const HOUR_MIN=18,HOUR_MAX=160;
+const hourHeight=()=>parseFloat(getComputedStyle($('#days')).getPropertyValue('--hour-height'))||42;
+function setHourHeight(h){h=Math.max(HOUR_MIN,Math.min(HOUR_MAX,h));document.documentElement.style.setProperty('--hour-height',h.toFixed(1)+'px');return h}
+function zoomAround(clientY,h0,h){
+ const list=$('#days'),grid=list.querySelector('.time-grid');if(!grid)return setHourHeight(h);
+ const top=list.getBoundingClientRect().top,gridTop=grid.offsetTop;
+ const hours=(list.scrollTop+clientY-top-gridTop)/h0;
+ const nh=setHourHeight(h);list.scrollTop=gridTop+hours*nh-(clientY-top);return nh;
+}
+let pinch=null;
+const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+$('#days').addEventListener('touchstart',ev=>{if(ev.touches.length===2&&!drag?.active){pinch={d0:dist(ev.touches),h0:hourHeight()}}},{passive:true});
+$('#days').addEventListener('touchmove',ev=>{
+ if(!pinch||ev.touches.length!==2)return;ev.preventDefault();
+ const mid=(ev.touches[0].clientY+ev.touches[1].clientY)/2,cur=hourHeight();
+ zoomAround(mid,cur,pinch.h0*dist(ev.touches)/pinch.d0);
+},{passive:false});
+const endPinch=ev=>{if(pinch&&ev.touches.length<2){pinch=null;state.hourHeight=hourHeight();persist()}};
+$('#days').addEventListener('touchend',endPinch);$('#days').addEventListener('touchcancel',endPinch);
+let wheelSave;
+$('#days').addEventListener('wheel',ev=>{
+ if(!ev.ctrlKey)return;ev.preventDefault();
+ const h0=hourHeight();zoomAround(ev.clientY,h0,h0*Math.exp(-ev.deltaY*0.01));
+ clearTimeout(wheelSave);wheelSave=setTimeout(()=>{state.hourHeight=hourHeight();persist()},300);
+},{passive:false});
+if(Number.isFinite(state.hourHeight))setHourHeight(state.hourHeight);
 $('#days').addEventListener('touchcancel',()=>{swipe=null;swipeMove(0)});
 window.addEventListener('pointercancel',ev=>endDrag(ev,true));
 window.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&drag)endDrag(ev,true)});

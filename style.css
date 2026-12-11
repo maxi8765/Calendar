@@ -215,3 +215,7 @@ details.prompt pre { white-space: pre-wrap; font: 12px/1.4 ui-monospace, Menlo, 
 .time-column .row.reversed { background: repeating-linear-gradient(135deg, #1f1f1f 0 8px, #3a3a3a 8px 16px) !important; padding-right: 22px; }
 .rev-arrow { position: absolute; right: 7px; top: 6px; bottom: 6px; width: 2px; background: #fff; }
 .rev-arrow::before { content: ""; position: absolute; top: -2px; left: -5px; border: 6px solid transparent; border-bottom: 9px solid #fff; border-top: 0; }
+
+#eventForm.all-day .timeField { display: none !important; }
+#eventForm .allday { margin: 6px 0 2px; }
+#eventForm.editing .trip-link { display: none; }

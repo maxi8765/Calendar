@@ -177,3 +177,12 @@ test('A flight that lands before it takes off on the clock is drawn from landing
  const w=view(q,'2026-12-16','UTC'),x=view(q,'2026-12-17','UTC');
  assert.deepEqual([w.a,w.b,w.reversed],[740,1440,undefined]);assert.deepEqual([x.a,x.b],[0,990]);
 });
+
+test('Edits and new events: all-day dates, and a separate arrival zone',()=>{
+ const p=googlePatch({title:'Galapagos',allDay:true,date:'2026-12-10',endDate:'2026-12-16'});
+ assert.deepEqual(p.start,{date:'2026-12-10',dateTime:null,timeZone:null});assert.equal(p.end.date,'2026-12-16');
+ const z='Australia/Melbourne',sz='America/Santiago',start=at('2026-12-03','12:30',z),end=at('2026-12-03','11:20',sz);
+ const q=googlePatch({title:'QF3961',start,end,z,endZ:sz});assert.equal(q.start.timeZone,z);assert.equal(q.end.timeZone,sz);assert.equal(q.start.date,null);
+ const n=googlePayload({title:'Trip',allDay:true,date:'2026-12-10',endDate:'2026-12-12'},'flatabcdef');assert.deepEqual(n.end,{date:'2026-12-12'});
+ assert.throws(()=>googlePatch({title:'x',allDay:true,date:'2026-12-10',endDate:'2026-12-10'}));
+});
