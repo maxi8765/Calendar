@@ -312,7 +312,19 @@ function whenText(e,d){
  if(e.floating&&e.all&&Number.isFinite(e.start)){const z=e.zHome||deviceZone(),s0=parts(e.start,z),s1=parts(e.end,z);return format(s0.date,dayFmt)+' '+s0.time+' → '+format(s1.date,dayFmt)+' '+s1.time+' '+cityOf(z)}
  return (e.all?'All day':span(e.a,e.b))+' · '+format(d,dayFmt)+(e.place||e.z?' · '+(e.place||cityOf(e.z)):'')+' · '+src;
 }
-function detail(e,d){$('#detailTitle').textContent=e.title;{const box=$('#detailDesc');box.textContent=e.desc||'';box.hidden=!e.desc}$('#detailTime').textContent=whenText(e,d);
+// Notes as text with any https:// web addresses made into links, and a map link for events with an address.
+function linkedText(box,text){
+ box.replaceChildren();let last=0;
+ for(const m of text.matchAll(/https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?]/gi)){
+  box.append(text.slice(last,m.index));
+  let ok=false;try{const u=new URL(m[0]);ok=u.protocol==='https:'||u.protocol==='http:'}catch{}
+  if(ok){const a=el('a','',m[0]);a.href=m[0];a.target='_blank';a.rel='noopener noreferrer';box.append(a)}else box.append(m[0]);
+  last=m.index+m[0].length;
+ }
+ box.append(text.slice(last));
+}
+function detail(e,d){$('#detailTitle').textContent=e.title;{const box=$('#detailDesc');linkedText(box,e.desc||'');box.hidden=!e.desc}
+ {const m=$('#detailMap');const where=e.loc&&!/https?:\/\/|zoom\.us|meet\.google|teams\.microsoft/i.test(e.loc)?e.loc:'';m.hidden=!where;if(where){m.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(where);m.textContent='Map: '+where}}$('#detailTime').textContent=whenText(e,d);
  const a=$('#detailActions');a.replaceChildren(); if(e.source==='Flat Calendar'){
  a.append(button('Edit or save to Google',()=>{$('#detail').close();openEvent(d,hm(e.a??540),hm(Math.min(e.b??600,1439)),e)}),button('Delete',()=>{if(!confirm('Delete this local event?'))return;state.events=state.events.filter(x=>x.id!==e.id);persist();$('#detail').close();render()}));
  }else if(e.source==='Google'){

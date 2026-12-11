@@ -193,7 +193,7 @@ export function parseICS(text){
     const [name,...params]=head.split(';');const key=name.toUpperCase();
     const p={};for(const x of params){const j=x.indexOf('=');if(j>0)p[x.slice(0,j).toUpperCase()]=x.slice(j+1).replace(/^"|"$/g,'')}
     if(key==='DTSTART'||key==='DTEND')cur[key]={value,tzid:p.TZID,date:p.VALUE==='DATE'||/^\d{8}$/.test(value)};
-    else if(['SUMMARY','LOCATION','DESCRIPTION','UID','STATUS'].includes(key))cur[key]=unescape(value);
+    else if(['SUMMARY','LOCATION','DESCRIPTION','UID','STATUS','URL'].includes(key))cur[key]=unescape(value);
   }
   const time=(d,fallbackZone)=>{
     const m=d.value.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/);
@@ -209,7 +209,9 @@ export function parseICS(text){
   return out.filter(e=>e.DTSTART&&(e.STATUS||'').toUpperCase()!=='CANCELLED').map(e=>{
     const fromLoc=zoneFromLocation(e.LOCATION||'');
     const s=time(e.DTSTART,fromLoc),en=e.DTEND?time(e.DTEND,s.zone||fromLoc):null;
-    const base={uid:e.UID||'',title:e.SUMMARY||'Untitled',location:e.LOCATION||'',description:e.DESCRIPTION||''};
+    // A URL line (such as a hotel's website) goes into the notes so it shows up and stays with the event in Google.
+    const url=/^https?:\/\//i.test(e.URL||'')?e.URL:'',desc=e.DESCRIPTION||'';
+    const base={uid:e.UID||'',title:e.SUMMARY||'Untitled',location:e.LOCATION||'',description:url&&!desc.includes(url)?(desc?desc+'\n':'')+url:desc};
     if(s.date){const end=en?.date||add(s.date,1);return {...base,allDay:true,date:s.date,endDate:end>s.date?end:add(s.date,1)}}
     const end=en&&Number.isFinite(en.ms)?en:{ms:s.ms+3600000,zone:s.zone};
     return {...base,allDay:false,start:s.ms,end:end.ms,startZone:s.zone,endZone:end.zone,guessedZone:!e.DTSTART.tzid&&!/Z$/.test(e.DTSTART.value)};

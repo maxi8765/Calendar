@@ -241,3 +241,6 @@ details.prompt pre { white-space: pre-wrap; font: 12px/1.4 ui-monospace, Menlo, 
 .hover-card .when { color: #1f1f1f; }
 .hover-card .loc, .hover-card .note { color: #5f6368; margin-top: 2px; }
 .hover-card .desc { white-space: pre-line; color: #5f6368; margin-top: 6px; border-top: 1px solid #dedede; padding-top: 6px; overflow-wrap: anywhere; }
+
+.map-link { display: block; margin: -4px 0 10px; font-size: 14px; color: #1f1f1f; overflow-wrap: anywhere; }
+#detailDesc a { color: #1f1f1f; overflow-wrap: anywhere; }

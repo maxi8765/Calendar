@@ -186,3 +186,8 @@ test('Edits and new events: all-day dates, and a separate arrival zone',()=>{
  const n=googlePayload({title:'Trip',allDay:true,date:'2026-12-10',endDate:'2026-12-12'},'flatabcdef');assert.deepEqual(n.end,{date:'2026-12-12'});
  assert.throws(()=>googlePatch({title:'x',allDay:true,date:'2026-12-10',endDate:'2026-12-10'}));
 });
+
+test('A URL line in an .ics goes into the notes',()=>{
+ const [h]=parseICS('BEGIN:VEVENT\nSUMMARY:Stay at Hotel La Basílica\nDTSTART;VALUE=DATE:20261208\nDTEND;VALUE=DATE:20261210\nURL:https://hotellabasilica.com\nDESCRIPTION:Check-in 14:00\nEND:VEVENT');
+ assert.equal(h.description,'Check-in 14:00\nhttps://hotellabasilica.com');
+});

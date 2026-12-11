@@ -16,6 +16,7 @@ Never convert times to UTC, never end a time with Z, and never leave out TZID. F
 5. LOCATION: the departure airport's name with its three-letter IATA code in brackets, then the terminal if known, for example "Melbourne Airport (MEL), Terminal 2" or "Cusco Airport (CUZ)". Hotels: the hotel's address, ending with the city and country.
 
 6. DESCRIPTION: the airline; departure and arrival as local times with city names and terminals (for example "Depart Melbourne T2 03 Dec 12:30, arrive Santiago T2 03 Dec 11:20"); flying time; booking and airline references; class; seats; baggage; meal or other requests; and passenger names. Write new lines as \n.
+For hotels, the DESCRIPTION should give the hotel's name, address and phone number; check-in and check-out times; the confirmation number; and the hotel's website and the booking link. Write each web address in full, starting with https://, on its own line. Only include web addresses that appear in the itinerary or booking confirmation. Never guess or make one up. If you include the hotel's website, also put it on a URL line in the event.
 
 7. UID: the flight number and departure date followed by @papercalendar.win, for example LA2014-20261208@papercalendar.win. For hotels use the hotel name and check-in date, with no spaces. These must stay the same if I ask you again for a revised itinerary.
 
