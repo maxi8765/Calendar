@@ -73,6 +73,35 @@ function renderMini(shown){
 setInterval(()=>{const l=document.querySelector('.now-line');if(l)l.style.top=(100*nowMinutes()/1440)+'%'},60000);
 const isAuth=()=>!!token&&Date.now()<expires;
 const cache=()=>state.cache[monday];
+// Hover card (computers only): the full title, real times, place and notes for an event.
+const canHover=matchMedia('(hover:hover) and (pointer:fine)');
+const card=el('div','hover-card');card.hidden=true;document.body.append(card);
+function hoverable(node,e,d){
+ if(!canHover.matches)return;
+ node.removeAttribute('title');
+ node.addEventListener('mouseenter',()=>{
+  if(drag?.active)return;
+  card.replaceChildren(el('b','',e.title),el('div','when',whenText(e,d)));
+  if(e.loc)card.append(el('div','loc',e.loc));
+  if(e.reversed)card.append(el('div','note','Lands before it takes off on the clock.'));
+  if(e.desc)card.append(el('div','desc',e.desc.split('\n').slice(0,6).join('\n')+(e.desc.split('\n').length>6?'\n…':'')));
+  card.hidden=false;
+  const r=node.getBoundingClientRect(),cw=card.offsetWidth,ch=card.offsetHeight;
+  let x=r.right+8;if(x+cw>innerWidth-8)x=Math.max(8,r.left-cw-8);
+  let y=Math.min(Math.max(8,r.top),innerHeight-ch-8);
+  card.style.left=x+'px';card.style.top=y+'px';
+ });
+ node.addEventListener('mouseleave',()=>{card.hidden=true});
+}
+document.addEventListener('scroll',()=>{card.hidden=true},true);
+// Keyboard shortcuts, like Google: T today, D day, W week, J/N/→ next, K/P/← previous, C new event, ? help.
+document.addEventListener('keydown',ev=>{
+ if(ev.ctrlKey||ev.metaKey||ev.altKey||document.querySelector('dialog[open]'))return;
+ const t=ev.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;
+ const k=ev.key,view=v=>{const sel=$('#calendarView');if(sel.value!==v){sel.value=v;sel.dispatchEvent(new Event('change'))}};
+ const act={t:()=>$('#today').click(),d:()=>view('day'),w:()=>view('week'),j:()=>$('#next').click(),n:()=>$('#next').click(),ArrowRight:()=>$('#next').click(),k:()=>$('#prev').click(),p:()=>$('#prev').click(),ArrowLeft:()=>$('#prev').click(),c:()=>openEvent(focus),'?':()=>$('#help').showModal()}[k.length===1?k.toLowerCase():k]||(k==='?'?()=>$('#help').showModal():null);
+ if(act){ev.preventDefault();card.hidden=true;act()}
+});
 const narrowMq=matchMedia('(max-width:700px)');narrowMq.addEventListener('change',()=>render());
 function render(){
  const ds=dates(), list=$('#days'), banner=$('#banner'), cached=cache();
@@ -94,14 +123,15 @@ function render(){
  for(let hour=0;hour<24;hour++)clock.append(el('div','hour',hm(hour*60)));
  grid.append(clock);
  let hasAllDay=false;
- for(const d of ds){
+ const spanMode=!narrow&&!dayView, spans=new Map();
+ for(const [di,d] of ds.entries()){
   const head=el('div','dayhead'), band=el('div','all-cell'), column=el('div','time-column');
   const weekday=new Intl.DateTimeFormat('en-AU',{weekday:'short',timeZone:'UTC'});
   const dateButton=button(String(Number(d.slice(-2))),()=>{$('#calendarView').value='day';state.view='day';persist();setFocus(d)},'date-number');
   dateButton.setAttribute('aria-label','Show '+format(d,dayFmt));
   if(d===now())dateButton.setAttribute('aria-current','date');
   head.append(el('span','weekday',format(d,weekday)),dateButton);
-  headings.append(head);allDay.append(band);grid.append(column);
+  headings.append(head);band.style.gridColumn=String(di+2);band.style.gridRow='1';allDay.append(band);grid.append(column);
   if(d===now()){head.classList.add('today');const line=el('div','now-line');line.style.top=(100*nowMinutes()/1440)+'%';column.append(line)}
   let entries;
   try{const dz=dayZone(rows,d);entries=rows.map(e=>{const v=e.floating?view({...e,zHome:e.z,z:undefined,offsetMinutes:undefined},d,dz):view(e,d,'UTC');return v&&withDayCount(longAsAllDay(v),e,d,dz)}).filter(Boolean).sort((a,b)=>a.a-b.a||b.b-a.b)}
@@ -120,7 +150,9 @@ function render(){
     const arrives=e.reversed?'Takes off '+parts(e.start,e.z).time+' '+cityOf(e.z)+', lands '+parts(e.end,e.arr.z).time+' '+e.arr.name+' time. Lands before it takes off on the clock.':e.arr&&!e.all&&parts(e.end,e.arr.z).time!==parts(e.end,e.z).time?'Arrives '+parts(e.end,e.arr.z).time+' '+e.arr.name+' time':'';
     block.title=(e.all?'All day':span(e.a,e.b))+' · '+e.title+(arrives?' · '+arrives:'');
     block.setAttribute('aria-label',block.title);
-    if(e.all){hasAllDay=true;block.textContent=e.title+(e.dayCount?' (Day '+e.dayCount[0]+'/'+e.dayCount[1]+')':'');band.append(block);continue}
+    if(e.all){hasAllDay=true;
+     if(spanMode){const k=(e.calendar||'')+'|'+(e.id||e.title),sp=spans.get(k);if(sp){sp.last=di;sp.lastCount=e.dayCount}else spans.set(k,{e,d,first:di,last:di,firstCount:e.dayCount,lastCount:e.dayCount});continue}
+     block.textContent=e.title+(e.dayCount?' (Day '+e.dayCount[0]+'/'+e.dayCount[1]+')':'');hoverable(block,e,d);band.append(block);continue}
     if(ends.every(end=>end<=e.a))finishGroup();
     let lane=ends.findIndex(end=>end<=e.a);
     if(lane<0)lane=ends.length;
@@ -130,11 +162,24 @@ function render(){
     block.append(el('b','',e.title),document.createTextNode(span(e.a,e.b)));
     if(e.reversed){block.classList.add('reversed');block.replaceChildren(el('b','',e.title),el('span','arrives','↑ Lands '+parts(e.end,e.arr.z).time+' '+e.arr.name+', took off '+parts(e.start,e.z).time+' '+cityOf(e.z)));block.append(el('span','rev-arrow'))}
     else if(arrives)block.append(el('span','arrives',arrives));
-    block._entry=e;
+    block._entry=e;hoverable(block,e,d);
     if(movable(e)){block.classList.add('movable');block.append(el('span','resize-handle'))}
     column.append(block);
   }
   finishGroup();
+ }
+ // On a computer's week view, events covering several days are one bar across those days, like Google.
+ if(spanMode&&spans.size){
+  allDay.firstElementChild.style.gridRow='1';allDay.firstElementChild.style.gridColumn='1';
+  const layer=el('div','span-layer'),lanes=[];
+  for(const sp of [...spans.values()].sort((a,b)=>a.first-b.first||(b.last-b.first)-(a.last-a.first))){
+   let lane=lanes.findIndex(end=>end<sp.first);if(lane<0)lane=lanes.length;lanes[lane]=sp.last;
+   const before=sp.firstCount&&sp.firstCount[0]>1,after=sp.lastCount&&sp.lastCount[0]<sp.lastCount[1];
+   const bar=button((before?'← ':'')+sp.e.title+(after?' →':''),()=>detail(sp.e,sp.d),'row event span-bar'+(sp.e.busy===false?' note':''));
+   bar.style.gridColumn=(sp.first+1)+' / '+(sp.last+2);bar.style.gridRow=String(lane+1);
+   bar.setAttribute('aria-label',sp.e.title+', '+whenText(sp.e,sp.d));hoverable(bar,sp.e,sp.d);layer.append(bar);
+  }
+  allDay.append(layer);
  }
  const pinned=el('div','pinned-days');pinned.append(headings);
  if(hasAllDay)pinned.append(allDay);
@@ -259,8 +304,15 @@ $('#toGoogle').onclick=()=>{if(!ef.reportValidity())return;try{const e=eventData
  const q=new URLSearchParams({action:'TEMPLATE',text:e.title,dates:e.allDay?e.date.replaceAll('-','')+'/'+e.endDate.replaceAll('-',''):stamp(e.start)+'/'+stamp(e.end),...(e.allDay?{}:{ctz:e.z})});
  window.open('https://calendar.google.com/calendar/render?'+q,'_blank','noopener,noreferrer');
 }catch(e){err(ef,e.message)}};
-function detail(e,d){$('#detailTitle').textContent=e.title;{const box=$('#detailDesc');box.textContent=e.desc||'';box.hidden=!e.desc}$('#detailTime').textContent=(e.all?'All day':span(e.a,e.b))+' · '+format(d,dayFmt)+(e.place||e.z?' · '+(e.place||e.z):'')+' · '+(e.source==='Flat Calendar'?'Paper Calendar':e.source);
- if(!e.all&&!e.floating&&e.z&&Number.isFinite(e.start)&&Number.isFinite(e.end)&&(e.arr||!wholeDay(e))){const az=e.arr?.z||e.z,s0=parts(e.start,e.z),s1=parts(e.end,az);$('#detailTime').textContent=format(s0.date,dayFmt)+' '+s0.time+' '+cityOf(e.z)+' → '+(s1.date!==s0.date?format(s1.date,dayFmt)+' ':'')+s1.time+' '+cityOf(az)+' · '+hm2(Math.round((e.end-e.start)/60000))}
+// The time line for an event, as the popup and the hover card show it.
+function whenText(e,d){
+ const src=e.source==='Flat Calendar'?'Paper Calendar':e.source;
+ if(e.date&&e.all){const last=add(e.endDate||add(e.date,1),-1);return (last>e.date?format(e.date,dayFmt)+' – '+format(last,dayFmt):format(e.date,dayFmt))+' · All day · '+src}
+ if(!e.floating&&e.z&&Number.isFinite(e.start)&&Number.isFinite(e.end)&&(e.arr||e.all||!wholeDay(e))){const az=e.arr?.z||e.z,s0=parts(e.start,e.z),s1=parts(e.end,az);return format(s0.date,dayFmt)+' '+s0.time+' '+cityOf(e.z)+' → '+(s1.date!==s0.date?format(s1.date,dayFmt)+' ':'')+s1.time+' '+cityOf(az)+' · '+hm2(Math.round((e.end-e.start)/60000))}
+ if(e.floating&&e.all&&Number.isFinite(e.start)){const z=e.zHome||deviceZone(),s0=parts(e.start,z),s1=parts(e.end,z);return format(s0.date,dayFmt)+' '+s0.time+' → '+format(s1.date,dayFmt)+' '+s1.time+' '+cityOf(z)}
+ return (e.all?'All day':span(e.a,e.b))+' · '+format(d,dayFmt)+(e.place||e.z?' · '+(e.place||cityOf(e.z)):'')+' · '+src;
+}
+function detail(e,d){$('#detailTitle').textContent=e.title;{const box=$('#detailDesc');box.textContent=e.desc||'';box.hidden=!e.desc}$('#detailTime').textContent=whenText(e,d);
  const a=$('#detailActions');a.replaceChildren(); if(e.source==='Flat Calendar'){
  a.append(button('Edit or save to Google',()=>{$('#detail').close();openEvent(d,hm(e.a??540),hm(Math.min(e.b??600,1439)),e)}),button('Delete',()=>{if(!confirm('Delete this local event?'))return;state.events=state.events.filter(x=>x.id!==e.id);persist();$('#detail').close();render()}));
  }else if(e.source==='Google'){

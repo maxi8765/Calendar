@@ -219,3 +219,25 @@ details.prompt pre { white-space: pre-wrap; font: 12px/1.4 ui-monospace, Menlo, 
 #eventForm.all-day .timeField { display: none !important; }
 #eventForm .allday { margin: 6px 0 2px; }
 #eventForm.editing .trip-link { display: none; }
+
+/* Computers: the week always fits the window, and the header loses the duplicate controls */
+@media (min-width: 701px) {
+  .days:not(.single-day) { --columns: 58px repeat(7, minmax(0, 1fr)); }
+  .week-head, .all-day, .time-grid, .pinned-days { min-width: 0 !important; }
+  #forceSync, #jump { display: none !important; }
+  .top .view { margin-left: auto; }
+}
+@media (min-width: 701px) and (max-width: 1100px) {
+  .brand { min-width: 0; padding-right: 8px; font-size: 18px; }
+  #range { font-size: 18px; }
+}
+/* Multi-day bars across the week */
+.all-day { position: relative; }
+.span-layer { grid-column: 2 / -1; grid-row: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: min-content; row-gap: 3px; padding: 4px 0; align-content: start; pointer-events: none; z-index: 1; }
+.span-layer .span-bar { pointer-events: auto; margin: 0 4px; min-height: 22px; padding: 2px 8px; font-size: 12px; font-weight: 500; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 4px; display: block; width: auto; }
+/* Hover card */
+.hover-card { position: fixed; z-index: 50; max-width: 320px; background: #fff; color: #1f1f1f; border-radius: 12px; padding: 12px 14px; box-shadow: 0 4px 8px 3px rgba(0,0,0,.15), 0 1px 3px rgba(0,0,0,.3); font-size: 13px; line-height: 1.4; pointer-events: none; }
+.hover-card b { display: block; font-size: 14px; font-weight: 500; margin-bottom: 4px; }
+.hover-card .when { color: #1f1f1f; }
+.hover-card .loc, .hover-card .note { color: #5f6368; margin-top: 2px; }
+.hover-card .desc { white-space: pre-line; color: #5f6368; margin-top: 6px; border-top: 1px solid #dedede; padding-top: 6px; overflow-wrap: anywhere; }
