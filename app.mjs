@@ -141,10 +141,16 @@ function render(){
    const kind=stayKind(r.title,r.desc);
    if(kind){const z=r.z||calZone(r.calendar)||deviceZone(),ez=r.arr?.z||z,p0=parts(r.start,z),p1=parts(r.end,ez);info={kind,in:{date:p0.date,time:p0.time},out:{date:p1.date,time:p1.time}}}
   }
+  // A stay with no times written down gets the usual hotel times, marked with ~ so it's clear they're assumed.
+  if(r.date&&(!info||info.kind==='stay')&&stayKind(r.title,r.desc)==='stay'){
+   const last=add(r.endDate||add(r.date,1),-1);info={kind:'stay',...(info||{})};
+   if(!info.in)info.in={date:r.date,time:'15:00',assumed:true};
+   if(!info.out&&last>r.date)info.out={date:last,time:'11:00',assumed:true};
+  }
   if(!info)continue;
   const [lin,lout]=stayLabels(info.kind),name=r.title.replace(/^(Stay at|Car hire:?|Car rental:?)\s+/i,'');
   for(const [k,label] of [['in',lin],['out',lout]]){const t=info[k];if(!t)continue;const a=min(t.time);
-   marks.push({id:r.id+'#'+k,title:label+' '+t.time+' · '+name,date:t.date,endDate:add(t.date,1),a,b:Math.min(1440,a+30),busy:false,source:r.source,stayOf:r,mark:true})}
+   marks.push({id:r.id+'#'+k,title:label+' '+(t.assumed?'~':'')+t.time+' · '+name,date:t.date,endDate:add(t.date,1),a,b:Math.min(1440,a+30),busy:false,source:r.source,stayOf:r,mark:true})}
  }
  const rows=[...rows0,...marks];
  const headings=el('div','week-head'), allDay=el('div','all-day'), grid=el('div','time-grid');
