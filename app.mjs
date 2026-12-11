@@ -132,6 +132,7 @@ function render(){
  if(state.demo){banner.append('Sample week. Your own calendar data isn’t shown yet.');banner.append(button('Start with a blank calendar',()=>{state.demo=false;persist();render()}))}
 
  if(syncMessage&&syncMessage.startsWith('Device storage'))banner.append(' '+syncMessage);
+ if(!navigator.onLine||syncMessage.startsWith('Offline'))banner.append(' '+offlineText());
  const rows0=[...state.events,...(state.demo?example().events:[]),...(cached?.events||[])];
  // Stays with check-in or check-out times get a small mark at that local time, like a diary note.
  // No mark when that day already has your own event for it ("Hotel check-in: Angermeyer Waterfront Inn").
@@ -651,6 +652,8 @@ $('#tripSave').onclick=async()=>{
  const first=picked.map(e=>e.allDay?e.date:parts(e.start,e.startZone).date).sort()[0];
  if(first)setFocus(first);syncWeek();
 };
+function offlineText(){const c=cache();if(!c)return 'Offline. This week hasn’t been saved on this device.';
+ const d=new Date(c.checked);return 'Offline. Showing events saved '+(now()===d.toLocaleDateString('en-CA')?'':d.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' ')+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})+'.'}
 // Google sign-in runs through this site's /auth service, which keeps people connected.
 // The app asks it for a fresh access token whenever the current one is missing or about to expire.
 async function getToken(){
@@ -660,7 +663,7 @@ async function getToken(){
   if(!r.ok)throw Error(r.status===503?'Google sign-in isn’t set up on this site yet.':'Google is unavailable right now. Try again soon.');
   const j=await r.json();token=j.access_token;expires=Date.now()+j.expires_in*1000-60000;writeGranted=!!j.write;
   session={connected:true,email:j.email||'',write:!!j.write};return true
- }catch(e){syncMessage=e instanceof TypeError?'Offline. Showing saved events.':e.message;return false}
+ }catch(e){syncMessage=e instanceof TypeError?offlineText():e.message;return false}
 }
 const ensureToken=async()=>isAuth()||getToken();
 function connectGoogle(){location.href='/auth/start'}
@@ -705,24 +708,39 @@ async function getAll(path,q={}){
 }
 $('#connect').onclick=connectGoogle;
 // Fetch one week of events from the chosen calendars.
-async function fetchWeek(keep,ids){
-  const q={timeMin:add(keep,-1)+'T00:00:00Z',timeMax:add(keep,8)+'T00:00:00Z',singleEvents:true,maxResults:2500,fields:'nextPageToken,items(id,iCalUID,originalStartTime,start,end,status,extendedProperties/private,attendees(self,responseStatus),summary,description,location,hangoutLink,conferenceData/entryPoints/entryPointType,transparency,htmlLink)'};
+// Weeks from first to last (their Mondays), fetched in one go per calendar.
+async function fetchRange(first,last,ids){
+  const q={timeMin:add(first,-1)+'T00:00:00Z',timeMax:add(last,8)+'T00:00:00Z',singleEvents:true,maxResults:2500,fields:'nextPageToken,items(id,iCalUID,originalStartTime,start,end,status,extendedProperties/private,attendees(self,responseStatus),summary,description,location,hangoutLink,conferenceData/entryPoints/entryPointType,transparency,htmlLink)'};
   const unique=new Map();for(let i=0;i<ids.length;i+=4){const batch=await Promise.all(ids.slice(i,i+4).map(async id=>({id,events:await getAll('calendars/'+encodeURIComponent(id)+'/events',q)})));
    for(const {id,events} of batch){const c=state.calendars.find(x=>x.id===id),p=c?.primary;for(const e of events){const row=googleEvent(e,id,p,c?.tz,cities);if(row&&(!unique.has(row.id)||p))unique.set(row.id,row)}}}
   return [...unique.values()];
 }
-const pruneCache=()=>{for(const k of Object.keys(state.cache).sort((a,b)=>state.cache[b].checked-state.cache[a].checked).slice(24))delete state.cache[k]};
-// After the week on screen, quietly load the four weeks either side so they're ready when you move,
-// refreshing any loaded more than half an hour ago.
-let prefetching=false;
+const fetchWeek=(k,ids)=>fetchRange(k,k,ids);
+// The rows that belong in one week's snapshot (same window fetchWeek uses).
+function inWeek(r,k){
+ const lo=add(k,-1),hi=add(k,8);
+ if(r.date)return r.date<hi&&(r.endDate||add(r.date,1))>lo;
+ return r.start<Date.parse(hi+'T00:00:00Z')&&r.end>Date.parse(lo+'T00:00:00Z');
+}
+// Weeks kept on this device so the calendar can be read without internet.
+const BACK=8, AHEAD=26;
+const pruneCache=()=>{for(const k of Object.keys(state.cache).sort((a,b)=>state.cache[b].checked-state.cache[a].checked).slice(BACK+AHEAD+20))delete state.cache[k]};
+// After the week on screen, quietly save the 8 weeks before and 26 weeks after this week to the device,
+// in one request per calendar, at most every half hour.
+let prefetching=false, savedAround={centre:'',at:0};
 async function prefetchAround(centre,epoch){
- if(prefetching)return;prefetching=true;
- try{for(const off of [7,-7,14,-14,21,-21,28,-28]){
-  if(epoch!==syncEpoch||!session.connected||centre!==monday)break;
-  const k=add(centre,off),c=state.cache[k];if(c&&Date.now()-c.checked<30*60000)continue;
-  const ids=[...state.selected];if(!ids.length)break;
-  try{const rows=await fetchWeek(k,ids);if(epoch!==syncEpoch)break;state.cache[k]={checked:Date.now(),events:rows};pruneCache();persist();if(monday===k)render()}catch{break}
- }}finally{prefetching=false}
+ if(prefetching)return;
+ const home=week(now());
+ if(savedAround.centre===home&&Date.now()-savedAround.at<30*60000)return;
+ const ids=[...state.selected];if(!ids.length||!session.connected)return;
+ prefetching=true;
+ try{
+  const first=add(home,-7*BACK),last=add(home,7*AHEAD),rows=await fetchRange(first,last,ids);
+  if(epoch!==syncEpoch)return;
+  const at=Date.now();
+  for(let k=first;k<=last;k=add(k,7))state.cache[k]={checked:at,events:rows.filter(r=>inWeek(r,k))};
+  savedAround={centre:home,at};pruneCache();persist();render();
+ }catch{}finally{prefetching=false}
 }
 async function syncWeek(){
  if(syncing||!session.connected)return;
@@ -735,7 +753,7 @@ async function syncWeek(){
   state.cache[keep]={checked:Date.now(),events:rows};
   pruneCache();
   syncMessage='';persist();prefetchAround(keep,epoch)
- }catch(e){if(epoch!==syncEpoch)return;syncMessage=e.message+' Existing week snapshots were kept.'}
+ }catch(e){if(epoch!==syncEpoch)return;syncMessage=e instanceof TypeError||!navigator.onLine?offlineText():e.message+' Saved events are still shown.'}
  finally{if(epoch===syncEpoch){syncing=false;render();if(monday!==keep&&session.connected)syncWeek()}}
 }
 function clearGoogle(){syncEpoch++;syncing=false;token='';expires=0;writeGranted=false;state.writePreferred=false;state.writeTarget='';state.cache={};state.calendars=[];state.selected=[];syncMessage='Disconnected. Google Calendar itself was not changed.';persist();render()}
@@ -754,6 +772,8 @@ window.addEventListener('appinstalled',()=>{$('#install').hidden=true});
 if('serviceWorker'in navigator){const hadController=!!navigator.serviceWorker.controller;let reloaded=false;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController&&!reloaded&&!drag&&!document.querySelector('dialog[open]')){reloaded=true;location.reload()}});
  navigator.serviceWorker.register('./sw.js').then(r=>{setInterval(()=>r.update().catch(()=>{}),3600000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})}
+addEventListener('online',()=>{syncMessage='';if(session.connected)syncWeek();else getToken().then(ok=>{if(ok)syncWeek()})});
+addEventListener('offline',()=>render());
 render();
 (async()=>{
  const back=new URLSearchParams(location.search).get('google');
