@@ -262,6 +262,45 @@ function placeNote(input){
  catch(x){note.textContent=x.message;note.classList.add('bad')}
 }
 for(const inp of [f.eventPlace,f.endPlace])inp.addEventListener('input',()=>placeNote(inp));
+// Place suggestions under the box as you type (the browser's own list is unreliable on phones).
+let placeChoices=null;
+function placeOptions(){
+ if(placeChoices||!placeList)return placeChoices;
+ const labels=placeLabels(placeList,countryName),fold=x=>x.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+ placeChoices=placeList.map((p,i)=>({label:labels[i],key:fold(labels[i]),name:fold(p.name),major:fold(p.z.split('/').pop().replaceAll('_',' '))===fold(p.name)}));
+ // the app's own place names (Galápagos, Cusco...) too, unless already listed
+ const have=new Set(placeChoices.map(c=>c.name));
+ for(const k of Object.keys(cities)){const n=fold(k);if(!have.has(n))placeChoices.push({label:k,key:n,name:n,major:true})}
+ return placeChoices;
+}
+function attachSuggest(input){
+ const box=el('div','suggest');box.hidden=true;box.setAttribute('role','listbox');input.after(box);
+ input.setAttribute('autocomplete','off');input.setAttribute('aria-autocomplete','list');
+ let items=[],active=-1;
+ const close=()=>{box.hidden=true;active=-1};
+ const choose=label=>{input.value=label;close();input.dispatchEvent(new Event('input'));input.dispatchEvent(new Event('change'))};
+ const show=()=>{
+  const all=placeOptions(),q=input.value.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+  if(!all||q.length<2){close();return}
+  const starts=[],within=[];
+  for(const c of all){if(c.key===q){continue}if(c.name.startsWith(q)||c.key.startsWith(q))starts.push(c);else if(c.key.includes(' '+q)||c.key.includes(', '+q))within.push(c)}
+  const rank=(a,b)=>((a.name===q?0:1)-(b.name===q?0:1))||(b.major-a.major)||a.name.length-b.name.length||a.label.localeCompare(b.label);
+  items=[...starts.sort(rank),...within.sort(rank)].slice(0,6);
+  box.replaceChildren(...items.map((c,i)=>{const o=el('div','opt'+(i===active?' on':''),c.label);o.setAttribute('role','option');
+   o.addEventListener('pointerdown',ev=>{ev.preventDefault();choose(c.label)});return o}));
+  box.hidden=!items.length;
+ };
+ input.addEventListener('input',ev=>{if(ev.isTrusted!==false)active=-1;show()});
+ input.addEventListener('focus',()=>{loadPlaces().then(show)});
+ input.addEventListener('blur',()=>setTimeout(close,120));
+ input.addEventListener('keydown',ev=>{
+  if(box.hidden)return;
+  if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();active=(active+(ev.key==='ArrowDown'?1:-1)+items.length)%items.length;[...box.children].forEach((o,i)=>o.classList.toggle('on',i===active))}
+  else if(ev.key==='Enter'&&active>=0){ev.preventDefault();choose(items[active].label)}
+  else if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();close()}
+ });
+}
+attachSuggest(f.eventPlace);attachSuggest(f.endPlace);
 f.date.onchange=()=>{if(!f.endDate.value||f.endDate.value<f.date.value)f.endDate.value=f.date.value};
 $('#eventOpen').onclick=()=>openEvent(focus);
 $('#newEvent').onclick=()=>openEvent(focus);

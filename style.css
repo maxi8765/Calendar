@@ -251,3 +251,10 @@ details.prompt pre { white-space: pre-wrap; font: 12px/1.4 ui-monospace, Menlo, 
 /* Hide the browser's suggestion arrow on place boxes; suggestions still appear while typing */
 input[list]::-webkit-calendar-picker-indicator { display: none !important; opacity: 0; }
 input[list] { appearance: none; -webkit-appearance: none; }
+
+/* Place suggestions */
+#eventForm label { position: relative; }
+.suggest { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; margin-top: 2px; background: #fff; border: 1px solid #dadce0; border-radius: 12px; box-shadow: 0 4px 8px 3px rgba(0,0,0,.12); overflow: hidden; }
+.suggest .opt { padding: 10px 14px; font-size: 14px; cursor: pointer; border-top: 1px solid #f1f1f1; }
+.suggest .opt:first-child { border-top: 0; }
+.suggest .opt.on, .suggest .opt:hover { background: #f1f1f1; }
