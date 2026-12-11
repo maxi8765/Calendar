@@ -131,7 +131,11 @@ function render(){
  if(state.demo){banner.append('Sample week. Your own calendar data isn’t shown yet.');banner.append(button('Start with a blank calendar',()=>{state.demo=false;persist();render()}))}
 
  if(syncMessage&&syncMessage.startsWith('Device storage'))banner.append(' '+syncMessage);
- const rows=[...state.events,...(state.demo?example().events:[]),...(cached?.events||[])];
+ const rows0=[...state.events,...(state.demo?example().events:[]),...(cached?.events||[])];
+ // Stays with check-in or check-out times get a small mark at that local time, like a diary note.
+ const marks=[];for(const r of rows0)if(r.stay)for(const [k,label] of [['in','Check-in'],['out','Check-out']]){const t=r.stay[k];if(!t)continue;const a=min(t.time);
+  marks.push({id:r.id+'#'+k,title:label+' '+t.time+' · '+r.title.replace(/^Stay at\s+/i,''),date:t.date,endDate:add(t.date,1),a,b:Math.min(1440,a+30),busy:false,source:r.source,stayOf:r,mark:true})}
+ const rows=[...rows0,...marks];
  const headings=el('div','week-head'), allDay=el('div','all-day'), grid=el('div','time-grid');
  headings.append(el('span','axis','Local time'));
  allDay.append(el('span','axis','All day'));
@@ -162,7 +166,7 @@ function render(){
     group=[];ends=[];
   }
   for(const e of entries){
-    const block=button('',()=>{if(suppressClick)return;detail(e,d)},'row '+(e.busy===false?'note':'event'));
+    const block=button('',()=>{if(suppressClick)return;detail(e.stayOf||e,d)},'row '+(e.busy===false?'note':'event')+(e.mark?' mark':''));
     const arrives=e.reversed?'Takes off '+parts(e.start,e.z).time+' '+cityOf(e.z)+', lands '+parts(e.end,e.arr.z).time+' '+e.arr.name+' time. Lands before it takes off on the clock.':e.arr&&!e.all&&parts(e.end,e.arr.z).time!==parts(e.end,e.z).time?'Arrives '+parts(e.end,e.arr.z).time+' '+e.arr.name+' time':'';
     block.title=(e.all?'All day':span(e.a,e.b))+' · '+e.title+(arrives?' · '+arrives:'');
     block.setAttribute('aria-label',block.title);
@@ -176,6 +180,7 @@ function render(){
     block.style.top=(100*e.a/1440)+'%';
     block.style.height=(100*(e.b-e.a)/1440)+'%';
     block.append(el('b','',e.title),document.createTextNode(span(e.a,e.b)));
+    if(e.mark)block.replaceChildren(el('b','',e.title));
     if(e.reversed){block.classList.add('reversed');block.replaceChildren(el('b','',e.title),el('span','arrives','↑ Lands '+parts(e.end,e.arr.z).time+' '+e.arr.name+', took off '+parts(e.start,e.z).time+' '+cityOf(e.z)));block.append(el('span','rev-arrow'))}
     else if(arrives)block.append(el('span','arrives',arrives));
     block._entry=e;hoverable(block,e,d);

@@ -191,7 +191,7 @@ test('A URL line in an .ics goes into the notes',()=>{
  const [h]=parseICS('BEGIN:VEVENT\nSUMMARY:Stay at Hotel La Basílica\nDTSTART;VALUE=DATE:20261208\nDTEND;VALUE=DATE:20261210\nURL:https://hotellabasilica.com\nDESCRIPTION:Check-in 14:00\nEND:VEVENT');
  assert.equal(h.description,'Check-in 14:00\nhttps://hotellabasilica.com');
 });
-import {findPlace} from './core.mjs';
+import {findPlace,stayTimes} from './core.mjs';
 import {places} from './places.mjs';
 test('Places with the same name: major city by default, country or region picks the other, otherwise ask',()=>{
  const cn=c=>({AU:'Australia',CA:'Canada',CL:'Chile',DO:'Dominican Republic',US:'United States',GB:'United Kingdom',PE:'Peru'}[c]||c);
@@ -228,4 +228,14 @@ test('QF15 and AS1360 (no "Flight" in the title) are drawn on their local clocks
  assert.equal(s.arr.z,'America/Mazatlan');
  const v=view(s,'2027-02-12','UTC');assert.deepEqual([v.a,v.b],[716,929],'11:56 to 15:29 local');
  assert.equal(arrivalPlace('Team meeting to Sydney office'),null);
+});
+
+test('Check-in and check-out times are read from a stay\'s notes',()=>{
+ const villa='Villa Beltramo\n+1 541-848-7138\n\nCheck-in: Feb 12, 2027 3:00pm\nCheck-out: Feb 18, 2027 11:00am\nConfirmation number: HMREAK3AHC';
+ assert.deepEqual(stayTimes(villa,'2027-02-12','2027-02-18'),{in:{date:'2027-02-12',time:'15:00'},out:{date:'2027-02-18',time:'11:00'}});
+ assert.deepEqual(stayTimes('Check in from 14:00. Check out by 10am.','2026-12-08','2026-12-11'),{in:{date:'2026-12-08',time:'14:00'},out:{date:'2026-12-10',time:'10:00'}});
+ assert.deepEqual(stayTimes('Check-in: 5 Jan 2:30 pm','2026-12-30','2027-01-07').in,{date:'2027-01-05',time:'14:30'});
+ assert.equal(stayTimes('Booked through Airbnb','2027-02-12','2027-02-18'),null);
+ const row=googleEvent({id:'v',summary:'Stay at Villa Beltramo',description:villa,start:{date:'2027-02-12'},end:{date:'2027-02-18'}},'nic',false,'Australia/Sydney');
+ assert.equal(row.stay.in.time,'15:00');
 });

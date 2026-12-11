@@ -144,7 +144,7 @@ export function googleEvent(e,cal,primary,calZone='',cities={}){
   if(e.status==='cancelled'||e.attendees?.some(a=>a.self&&a.responseStatus==='declined'))return null;
   const id=(e.iCalUID||cal+':'+e.id)+'|'+(e.originalStartTime?.dateTime||e.originalStartTime?.date||e.start?.dateTime||e.start?.date);
   const a={id,gid:e.id,title:e.summary||'Busy',...(e.location?{loc:e.location.slice(0,300)}:{}),...(e.description?{desc:plainText(e.description).slice(0,2000)}:{}),busy:e.transparency!=='transparent',source:'Google',url:e.htmlLink,calendar:cal,primary};
-  if(e.start?.date&&e.end?.date){const pz=zoneFromLocation(e.location,cities);return {...a,date:e.start.date,endDate:e.end.date,...(pz?{placeZ:pz}:{})}}
+  if(e.start?.date&&e.end?.date){const pz=zoneFromLocation(e.location,cities),st=stayTimes(plainText(e.description||''),e.start.date,e.end.date);return {...a,date:e.start.date,endDate:e.end.date,...(pz?{placeZ:pz}:{}),...(st?{stay:st}:{})}}
   const start=Date.parse(e.start?.dateTime),end=Date.parse(e.end?.dateTime);
   if(!Number.isFinite(start)||end<=start)return null;
   // Zone order: one Paper Calendar saved; one set on purpose in Google (different from the calendar's own);
@@ -300,4 +300,31 @@ export function findPlace(input,places,countryName=c=>c){
 export function placeLabels(places,countryName=c=>c){
   const count={};for(const p of places){const k=fold(p.name);count[k]=(count[k]||0)+1}
   return places.map(p=>[p.name,count[fold(p.name)]>1&&p.region&&fold(p.region)!==fold(p.name)?p.region:'',countryName(p.cc)].filter(Boolean).join(', '));
+}
+
+// Check-in and check-out times written in a stay's notes ("Check-in: Feb 12, 2027 3:00pm", "Check out 10am").
+// Times are the hotel's local clock. A missing date means the first day for check-in and the last day for check-out.
+const MONTHS={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+export function stayTimes(text,first,endDate){
+  if(!/check[\s-]?(in|out)/i.test(text||''))return null;
+  const year=Number(first.slice(0,4));
+  const dateOf=t=>{
+    // whichever comes first in the text: "Feb 12, 2027" or "12 Feb 2027"
+    const mf=[...t.matchAll(/\b([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b,?\s*(\d{4})?/g)].find(x=>MONTHS[x[1].slice(0,3).toLowerCase()]);
+    const df=[...t.matchAll(/\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s*(\d{4})?/g)].find(x=>MONTHS[x[2].slice(0,3).toLowerCase()]);
+    let m=null,mo,da,y;
+    if(mf&&(!df||mf.index<df.index)){m=mf;mo=MONTHS[mf[1].slice(0,3).toLowerCase()];da=+mf[2];y=mf[3]?+mf[3]:year}
+    else if(df){m=df;da=+df[1];mo=MONTHS[df[2].slice(0,3).toLowerCase()];y=df[3]?+df[3]:year}
+    if(!mo)return '';
+    if(!m[3]&&mo<Number(first.slice(5,7))-6)y++;
+    return `${y}-${String(mo).padStart(2,'0')}-${String(da).padStart(2,'0')}`;
+  };
+  const timeOf=t=>{const m=t.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)|\b([01]?\d|2[0-3]):([0-5]\d)\b/i);if(!m)return '';
+    let h,mi;if(m[3]){h=+m[1]%12+(/^p/i.test(m[3])?12:0);mi=+(m[2]||0)}else{h=+m[4];mi=+m[5]}
+    return h<24&&mi<60?String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0'):''};
+  const grab=kind=>{const m=text.match(new RegExp('check[\\s-]?'+kind+'\\b[^\\n]{0,60}','i'));if(!m)return null;
+    const seg=m[0].replace(/^check[\s-]?(in|out)\b[:\s]*/i,''),time=timeOf(seg);if(!time)return null;
+    const date=dateOf(seg)||(kind==='in'?first:add(endDate,-1));return {date,time}};
+  const ci=grab('in'),co=grab('out');
+  return ci||co?{...(ci?{in:ci}:{}),...(co?{out:co}:{})}:null;
 }

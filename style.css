@@ -258,3 +258,7 @@ input[list] { appearance: none; -webkit-appearance: none; }
 .suggest .opt { padding: 10px 14px; font-size: 14px; cursor: pointer; border-top: 1px solid #f1f1f1; }
 .suggest .opt:first-child { border-top: 0; }
 .suggest .opt.on, .suggest .opt:hover { background: #f1f1f1; }
+
+/* Check-in and check-out marks */
+.time-column .row.mark { background: #fff !important; color: #1f1f1f; border: 1px dashed #1f1f1f !important; font-size: 11px; }
+.time-column .row.mark b { font-size: 11px; font-weight: 500; }
