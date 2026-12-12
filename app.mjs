@@ -128,7 +128,8 @@ function render(){
  if(!navigator.onLine||syncMessage.startsWith('Offline'))banner.append(' '+offlineText());
  else if(syncMessage.startsWith('Can’t reach'))banner.append(' '+syncMessage);
  else if(/sign-in (ended|\.)|no longer has your Google sign-in/.test(syncMessage)){banner.append(' '+syncMessage+' ');banner.append(button('Connect Google',connectGoogle))}
- const rows0=[...state.events,...(cached?.events||[])];
+ const today=now(),carried=ds.includes(today)?(state.pendingTasks||[]).map(t=>({...t,date:today,endDate:add(today,1)})):[];
+ const rows0=[...state.events,...(cached?.events||[]),...carried];
  // Stays with check-in or check-out times get a small mark at that local time, like a diary note.
  // No mark when that day already has your own event for it ("Hotel check-in: Angermeyer Waterfront Inn").
  const sig=t=>new Set(foldWords(t).filter(w=>w.length>=4&&!/^(stay|hotel|check|estimated|time|from|with)$/.test(w)));
@@ -750,20 +751,27 @@ async function tasksGet(path,q={}){
  return out}
 async function fetchTasks(first,last){
  try{
-  const lists=await tasksGet('users/@me/lists',{maxResults:100}),rows=[];
+  const lists=await tasksGet('users/@me/lists',{maxResults:100}),rows=[],pending=[],today=now();
   for(const l of lists){
+   // Unfinished tasks that are overdue or have no date stay on today's date until they're done.
+   for(const t of await tasksGet('lists/'+encodeURIComponent(l.id)+'/tasks',{showCompleted:false,maxResults:100})){
+    if(t.deleted||!t.title||t.status==='completed')continue;const due=t.due?t.due.slice(0,10):'';if(due&&due>=today)continue;
+    pending.push({id:'carry:'+t.id,task:{list:l.id,id:t.id,title:t.title,listName:l.title,due},done:false,title:'○ '+t.title+(due?' · due '+format(due):''),busy:false,source:'Google Tasks',...(t.notes?{desc:t.notes.slice(0,2000)}:{}),...(t.webViewLink?{url:t.webViewLink}:{})})}
    const items=await tasksGet('lists/'+encodeURIComponent(l.id)+'/tasks',{dueMin:add(first,-1)+'T00:00:00Z',dueMax:add(last,8)+'T00:00:00Z',showCompleted:true,showHidden:true,maxResults:100});
    for(const t of items){if(!t.due||t.deleted||!t.title)continue;const date=t.due.slice(0,10),done=t.status==='completed';
     rows.push({id:'task:'+t.id,task:{list:l.id,id:t.id,title:t.title,listName:l.title},done,title:(done?'✓ ':'○ ')+t.title,date,endDate:add(date,1),busy:false,source:'Google Tasks',...(t.notes?{desc:t.notes.slice(0,2000)}:{}),...(t.webViewLink?{url:t.webViewLink}:{})})}
   }
-  tasksNote='';return rows
+  state.pendingTasks=pending;tasksNote='';return rows
  }catch(e){tasksNote=e.status===403?'Google Tasks isn’t turned on for this app yet.':'Couldn’t load Google Tasks.';return []}
 }
 async function setTaskDone(e,done){
  if(!await ensureToken())throw Error(syncMessage||'Connect Google again.');
  const r=await fetch('https://www.googleapis.com/tasks/v1/lists/'+encodeURIComponent(e.task.list)+'/tasks/'+encodeURIComponent(e.task.id),{method:'PATCH',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(done?{status:'completed'}:{status:'needsAction',completed:null}),signal:AbortSignal.timeout(15000)});
  if(!r.ok)throw Error('Google Tasks didn’t save that. Try again.');
- cacheRows(rows=>rows.map(x=>x.id===e.id?{...x,done,title:(done?'✓ ':'○ ')+x.task.title}:x));persist();render()
+ cacheRows(rows=>rows.map(x=>x.task?.id===e.task.id?{...x,done,title:(done?'✓ ':'○ ')+x.task.title}:x));
+ if(done)state.pendingTasks=(state.pendingTasks||[]).filter(x=>x.task.id!==e.task.id);
+ else if(e.task.due!==undefined||(e.date&&e.date<now()))state.pendingTasks=[...(state.pendingTasks||[]).filter(x=>x.task.id!==e.task.id),{...e,id:'carry:'+e.task.id,done:false,title:'○ '+e.task.title+(e.date?' · due '+format(e.date):'')}];
+ persist();render()
 }
 const fetchWeek=(k,ids)=>fetchRange(k,k,ids);
 // The rows that belong in one week's snapshot (same window fetchWeek uses).
@@ -806,7 +814,7 @@ async function syncWeek(){
  }catch(e){if(epoch!==syncEpoch)return;syncMessage=e instanceof TypeError||!navigator.onLine?offlineText():e.message+' Saved events are still shown.'}
  finally{if(epoch===syncEpoch){syncing=false;render();if(monday!==keep&&session.connected)syncWeek()}}
 }
-function clearGoogle(){syncEpoch++;state.wasConnected=false;clearTimeout(retryTimer);syncing=false;token='';expires=0;writeGranted=false;state.writePreferred=false;state.writeTarget='';state.cache={};state.calendars=[];state.selected=[];syncMessage='Disconnected. Google Calendar itself was not changed.';persist();render()}
+function clearGoogle(){syncEpoch++;state.wasConnected=false;clearTimeout(retryTimer);syncing=false;token='';expires=0;writeGranted=false;state.writePreferred=false;state.writeTarget='';state.cache={};state.pendingTasks=[];state.calendars=[];state.selected=[];syncMessage='Disconnected. Google Calendar itself was not changed.';persist();render()}
 $('#disconnect').onclick=async()=>{if(writing)return;if(pendingWrite&&!confirm('One Google save is unconfirmed. Disconnecting will forget that save. Continue?'))return;pendingWrite=null;state.pendingWrite=null;try{await fetch('/auth/logout',{method:'POST',credentials:'same-origin'})}catch{}session={connected:false,email:'',write:false};clearGoogle()};$('#refresh').onclick=syncWeek;
 $('#forceSync').onclick=async()=>{
  if(!session.connected||!state.selected.length){openSync();return}
