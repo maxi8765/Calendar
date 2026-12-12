@@ -316,7 +316,7 @@ export async function fetchRange(first, last, ids) {
     singleEvents: true,
     maxResults: 2500,
     fields:
-      'nextPageToken,items(id,iCalUID,originalStartTime,start,end,status,extendedProperties/private,attendees(self,responseStatus),summary,description,location,hangoutLink,conferenceData/entryPoints/entryPointType,transparency,htmlLink)',
+      'nextPageToken,items(id,iCalUID,originalStartTime,start,end,status,extendedProperties/private,attendees(self,responseStatus),summary,description,location,hangoutLink,conferenceData(entryPoints(entryPointType,uri,label,pin),conferenceSolution/name),organizer(self),creator(self),transparency,htmlLink)',
   };
   const unique = new Map();
   for (let i = 0; i < ids.length; i += 4) {
