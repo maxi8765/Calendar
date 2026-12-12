@@ -26,7 +26,7 @@
 <p class="muted">Ian Maxwell · 12 December 2026</p>
 <h2>Summary</h2>
 <p>Paper Calendar solves one problem: scheduling events at a place where you are not yet, but will be. It shows every event at the local clock time of the place where it happens, the way a paper diary does. It reads and writes the user's Google Calendar, and it never needs to know where the user is.</p>
-<p>When a trip is planned from home, every time the traveller is given (a flight on a ticket, a hotel check-in, a dinner booking, a conference programme, a meeting with someone at the destination) is in the destination's local time. Mainstream calendar apps convert every event into the time zone of the device, so while planning, each of those times shows shifted onto the home clock and has to be converted back to be checked. Paper Calendar removes that conversion. Each event keeps the clock of its own place, and events with no place (video calls, phone calls) take the clock of that day's in-person events, so clashes stay visible.</p>
+<p>When a trip is planned from home, every time the traveller is given (a flight on a ticket, a hotel check-in, a dinner booking, a conference programme, a meeting with someone at the destination) is in the destination's local time. Mainstream calendar apps convert every event into the time zone of the device, so while planning, each of those times shows shifted onto the home clock and has to be converted back to be checked. Paper Calendar removes that conversion. Each event keeps the clock of its own place, and events with no place (video calls, phone calls) take the clock of wherever the user will be when they start, so clashes stay visible.</p>
 <p>The app is a web app at <a href="https://papercalendar.win">papercalendar.win</a>. It works on a phone or a computer, keeps a half year of events on the device for offline use, and adds flights, hotel stays and Google Tasks to the same view. This paper explains each mechanism in full: how the app decides an event's clock, how it handles flights and stays, how it reads places from free text, and what it stores.</p>
 <h2>The problem: scheduling for a place you're not in yet</h2>
 <p>Travel is planned before it happens, from somewhere else. Flights, hotels, meetings and dinners at the destination are booked weeks ahead, and every one of those times is quoted in the destination's local time. A digital calendar stores each event as an instant (a point on the world's single timeline) and draws it on the clock of wherever the device is now. While planning, that is the wrong place.</p>
@@ -43,7 +43,7 @@
 <p>Applied to every event, that rule gives three behaviours:</p>
 <ol>
 <li>An event with a place shows at the wall-clock time of that place, on the date it falls on there.</li>
-<li>An event with no place (a video call, a phone call) happens wherever the user is that day, so it shows on the clock of that day's in-person events.</li>
+<li>An event with no place (a video call, a phone call) happens wherever the user is when it starts, so it shows on the clock of that place.</li>
 <li>The user's current location is irrelevant. The app never asks for it and never uses it to move events.</li>
 </ol>
 <p>The principle also settles edge cases. A flight that lands earlier on the clock than it took off is written as a diary would write it, from the take-off time to the landing time, with a mark to show it runs backwards. A hotel stay with no times written gets the usual check-in and check-out times, marked as assumed.</p>
@@ -57,16 +57,23 @@
 </ol>
 <p>Two extra rules apply before the order is used. A start zone of UTC, GMT or any Etc/ zone is treated as the calendar's home zone, because events almost never happen in UTC; the label usually comes from an import. And if an event has no zone at all, the app keeps the numeric offset in its timestamp (for example -05:00) and draws it at that offset.</p>
 <p>Once the zone is chosen, the event is drawn by converting its start and end instants to wall-clock times in that zone. An event that crosses midnight in its own zone is split across the two days, exactly as it would be written in a diary. A timed event lasting 24 hours or more, such as a six-day boat trip entered with times, is moved to the all-day row and labelled Day 1/6, Day 2/6 and so on, rather than being drawn as a solid block from 00:00 to 24:00.</p>
-<h2>Events with no place: calls on the day's clock</h2>
-<p>A video call has no place of its own. It happens wherever the user is when it starts. Paper Calendar marks such an event as floating and draws it on the clock of that day's in-person events.</p>
+<p>Two markers make these choices visible. Under each date, the app names the clocks that day's in-person events are on, in the order they happen, for example "Quito → Baltra" on a travel day; each clock is named after the place an event is at. And when an event's zone came only from step 4, Google's own label, the event carries a small "?" mark, and its details say the zone was guessed and suggest adding the city to the event.</p>
+<h2>Events with no place: calls on the clock of where you'll be</h2>
+<p>A video call has no place of its own. It happens wherever the user is when it starts. Paper Calendar marks such an event as floating and draws it on the clock of the place the user will be at when it starts.</p>
 <p>An event is treated as floating when Paper Calendar did not save a zone for it and any of these is true:</p>
 <ul>
 <li>It has a Google Meet link or other conference details attached.</li>
 <li>Its Location field is empty.</li>
 <li>Its Location is a web address, or names an online service: Zoom, Teams, Google Meet, Webex, Skype, or words such as online, virtual, video call, phone or call.</li>
 </ul>
-<p>To find the day's clock, the app counts the zones of every non-floating event on that date: timed events that touch the date, plus all-day events whose location gives a zone. The zone with the most events wins. If the day has no in-person events, the device's zone is used, since that is the best remaining guess of where the user is.</p>
-<p>The floating event's instant is then drawn in the winning zone. This is the behaviour that makes clashes visible. If a user is at a conference in Lima and a colleague in Sydney books a call for 09:00 Sydney time, the call shows at its Lima time beside the Lima sessions, so the overlap with a session is plain.</p>
+<p>To find that place, the app looks at the user's in-person timed events around the call's start time:</p>
+<ol>
+<li>It takes the last in-person event that started before the call. The call goes on that event's clock, because that is where the user last was.</li>
+<li>If that event is a flight and the call starts after it lands, the call goes on the arrival place's clock instead. A call during a flight stays on the departure clock.</li>
+<li>If nothing comes before the call, it takes the next in-person event after it, because the user will be setting off from that place.</li>
+<li>If the nearest event is more than a day away, it is too stale to rely on. The app then counts the zones of that day's events, including all-day stays whose location gives a zone, and uses the most common. With no events at all, it uses the device's zone.</li>
+</ol>
+<p>The floating event's instant is then drawn in the chosen zone. This is the behaviour that makes clashes visible. If a user is at a conference in Lima and a colleague in Sydney books a call for 09:00 Sydney time, the call shows at its Lima time beside the Lima sessions, so the overlap with a session is plain. On a travel day, a call before take-off shows on the departure city's clock and a call after landing on the arrival city's clock.</p>
 <h2>Flights, arrival zones, and flights that land before take-off</h2>
 <p>A flight starts in one zone and ends in another, so it needs two clocks. Paper Calendar gives a flight an arrival zone in addition to its start zone, and draws the block from the local take-off time to the local landing time.</p>
 <p>The arrival zone comes from one of two places:</p>
@@ -106,7 +113,7 @@
 <li>for an all-day event, plain start and end dates with no zone.</li>
 </ul>
 <p>Because Google itself stores the correct zones, the event keeps its correct zones in Google too, and any other app that reads Google's zone fields gets the right place.</p>
-<p>The form has two buttons. "Save here and to Google" writes to the Google calendar chosen in the form. "Save here only" keeps the event in Paper Calendar on that device and sends nothing to Google. When the user edits a Google event and chooses "Save here only", the changed copy is kept in the app and the Google original is hidden in the app, so the two never show side by side; deleting the copy brings the original back. Events in calendars the user can only read, such as a public holiday calendar, open as view only.</p>
+<p>Every event saved in the app goes to Google, so Google holds the backup of everything. The form's save button, "Save here and to Google", writes to the Google calendar chosen in the form; until Google is connected, the form offers to open the event in Google Calendar instead. Events in calendars the user can only read, such as a public holiday calendar, open as view only.</p>
 <h2>Travel itineraries via an AI prompt and .ics</h2>
 <p>Itineraries from travel agents usually arrive as PDFs that Google Calendar does not read. Paper Calendar handles them in two steps: an AI chat turns the itinerary into a standard calendar file (.ics), and the app imports that file into Google.</p>
 <p>The app supplies the prompt. The user copies it, pastes it into ChatGPT, Claude or Gemini with the itinerary attached, and downloads the .ics file the chat produces. The prompt sets strict rules so the file comes out right:</p>
@@ -146,16 +153,16 @@
 <li>The server sets a session cookie on the device. The cookie is HttpOnly, so page scripts cannot read it, and it lasts 400 days.</li>
 <li>Whenever the app needs to call Google, it asks the server for a fresh access token. The server checks the cookie, unlocks the refresh token, gets a one-hour access token from Google and hands it to the app, which keeps it only in memory.</li>
 </ol>
-<p>Calendar and task data go directly between the device and Google. The server never receives event contents. On the device, synced events, calendar choices and events saved only here are kept in the browser's local storage. On the server, a short log of sign-in outcomes (connected, refused, lost) is kept for 90 days so a dropped connection can be explained; it holds no event data.</p>
+<p>Calendar and task data go directly between the device and Google. The server never receives event contents. On the device, synced events and calendar choices are kept in the browser's local storage. On the server, a short log of sign-in outcomes (connected, refused, lost) is kept for 90 days so a dropped connection can be explained; it holds no event data.</p>
 <p>Disconnect in the Google panel asks Google to revoke the app's access, deletes the stored login from the server and clears the saved events from the device. Google Calendar itself is not changed. The privacy statement is at <a href="https://papercalendar.win/privacy.html">papercalendar.win/privacy.html</a>.</p>
 <h2>Limitations</h2>
 <p>The approach has known limits, each a consequence of working from free text and Google's data:</p>
 <ul>
 <li>Location reading can miss. If a location holds only a venue name, with no city, airport code or single-zone country, the app falls back to Google's zone label, which may be the home zone stamp the app is trying to correct.</li>
-<li>The day's clock for calls is a majority vote of that day's in-person events. On a travel day with events in two zones, a call takes the zone with more events, which may not be where the user is at the time of the call.</li>
+<li>A call's place is inferred from the events around it. If the user's plans aren't in the calendar (an unentered drive to another city, say), the call is placed on the clock of the last place the calendar knows about.</li>
 <li>Assumed hotel times (\~15:00 and \~11:00) are typical, not the hotel's actual times.</li>
 <li>Task times are lost, because Google's Tasks service does not expose them.</li>
-<li>Events saved "here only" live on one device. They are not backed up and do not appear on the user's other devices.</li>
+<li>The app needs a Google connection to save. Without one, new events can only be opened in Google Calendar to save there.</li>
 <li>Offline coverage is 8 weeks back to 26 weeks ahead of the last sync. Weeks outside that range need a connection.</li>
 <li>The Google sign-in is not yet verified by Google. Until it is, users see a "Google hasn't verified this app" warning when connecting, and Google caps the app at 100 users.</li>
 </ul>
@@ -165,7 +172,7 @@
 <ol>
 <li>Draw each event at the wall-clock time of its own start zone, instead of converting it to the device zone.</li>
 <li>Draw an event with an end zone different from its start zone, such as a flight, from local take-off time to local landing time, with a clear mark when it lands earlier on the clock than it took off.</li>
-<li>Draw events with no place, such as video calls, on the clock of that day's in-person events.</li>
+<li>Draw events with no place, such as video calls, on the clock of the place the user will be at when they start, worked out from the events around them.</li>
 </ol>
 <p>Two further changes would make the first more reliable:</p>
 <ul>
