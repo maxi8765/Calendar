@@ -265,7 +265,7 @@ function eventButtons(){
  if(writable().some(c=>c.id===value))target.value=value;
  else if(writable().find(c=>c.primary))target.value=writable().find(c=>c.primary).id;
  $('#saveTargetLabel').hidden=!enabled;
- $('#saveEvent').textContent=enabled?'Save to both':canWrite()?'Choose a writable calendar':'Connect Google to save';
+ $('#saveEvent').textContent=enabled?'Save here and to Google':canWrite()?'Choose a writable calendar':'Connect Google to save';
  $('#localSave').hidden=false;
  $('#toGoogle').hidden=enabled;
  if(editGoogle){$('#saveTargetLabel').hidden=true;$('#localSave').hidden=true;$('#toGoogle').hidden=true;$('#saveEvent').textContent=canWrite()?'Save changes':'Connect Google to save'}
@@ -346,7 +346,7 @@ function eventData(forGoogle=true){
  const location=f.eventPlace.value.trim(),endPlace=f.endPlace.value.trim();
  if(forGoogle&&!location)throw Error('Enter the city where this event happens before saving to Google.');
  const z=location?place(location).z:undefined,endZ=endPlace?place(endPlace).z:z;
- if(!forGoogle){if(ed!==d)throw Error('Events kept only here can’t run past midnight. Use Save to both.');if(b<=a)throw Error('End time must be after start time.');return {title,d,a,b,ed,place:location,z}}
+ if(!forGoogle){if(ed!==d)throw Error('Events kept only here can’t run past midnight. Use Save here and to Google.');if(b<=a)throw Error('End time must be after start time.');return {title,d,a,b,ed,place:location,z}}
  const start=at(d,a,z),end=at(ed,b,endZ);
  if(end<=start)throw Error(endZ!==z?'The arrival must be after the departure. Check the end date.':'The end must be after the start. For an overnight event, change the end date.');
  return {title,d,a,b,ed,place:location,z,endPlace,endZ,start,end};
@@ -607,7 +607,7 @@ function renderTrip(){
  $('#tripCalLabel').hidden=!tripEvents.length||writable().length<2;
  tripButtons();
 }
-function tripButtons(){const n=tripEvents.filter(e=>e.pick).length,b=$('#tripSave');b.hidden=!tripEvents.length;b.disabled=!n||writing;b.textContent=!canWrite()?'Connect Google to save':n?'Save '+n+' to both':'Save to both'}
+function tripButtons(){const n=tripEvents.filter(e=>e.pick).length,b=$('#tripSave');b.hidden=!tripEvents.length;b.disabled=!n||writing;b.textContent=!canWrite()?'Connect Google to save':n?'Save '+n+' here and to Google':'Save here and to Google'}
 function loadICS(text){
  err(tripD,'');
  try{
