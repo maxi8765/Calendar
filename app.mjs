@@ -23,21 +23,15 @@ const place=s=>{s=s.trim();
  if(s&&validZone(s))return {name:s.split('/').pop().replaceAll('_',' '),z:s};
  throw Error('Couldn’t find '+s+'. Try the city and country, for example "Sydney, Australia".')};
 let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
-const base={demo:true,events:[],clientId:'',cache:{},calendars:[],selected:[],writePreferred:false,writeTarget:"",pendingWrite:null};
-const state={...base,...saved};
+const base={demo:false,events:[],clientId:'',cache:{},calendars:[],selected:[],writePreferred:false,writeTarget:"",pendingWrite:null};
+const state={...base,...saved,demo:false};
+if(state.wasConnected===undefined)state.wasConnected=state.calendars.length>0;
 // Google OAuth client IDs identify a browser app; they are not client secrets.
 const now=()=>parts(Date.now(),Intl.DateTimeFormat().resolvedOptions().timeZone).date;
 let focus=(()=>{try{const f=sessionStorage.getItem('pc-focus');return /^\d{4}-\d{2}-\d{2}$/.test(f||'')?f:now()}catch{return now()}})(), monday=week(focus), miniMonth=focus.slice(0,7), token='', expires=0, writeGranted=false, writing=false, pendingWrite=state.pendingWrite, syncing=false, syncEpoch=0, session={connected:false,email:'',write:false}, installPrompt, syncMessage='';
 document.documentElement.dataset.density='compact';
 const dates=()=>$('#calendarView').value==='day'?[focus]:Array.from({length:7},(_,i)=>add(monday,i));
 const persist=()=>{try{localStorage.setItem(key,JSON.stringify(state));return true}catch{syncMessage='Device storage is full or disabled; new changes won’t survive a reload.';return false}};
-const example=()=>{const start=week(now()),wed=add(start,2),thu=add(start,3);
-return {events:[
- {id:'ex1',date:add(start,0),a:570,b:630,title:'Team planning',source:'Demo'},
- {id:'ex2',date:wed,a:600,b:660,title:'Client meeting',source:'Demo'},
- {id:'ex3',date:wed,a:780,b:840,title:'Project call',source:'Demo'},
- {id:'ex4',date:thu,a:540,b:600,title:'Coffee with partner',source:'Demo'}
-]}};
 const dateFmt=new Intl.DateTimeFormat('en-AU',{day:'numeric',month:'short',timeZone:'UTC'});
 const dayFmt=new Intl.DateTimeFormat('en-AU',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
 const format=(d,f=dateFmt)=>f.format(new Date(d+'T12:00Z'));
@@ -129,11 +123,12 @@ function render(){
  for(const [id,label] of [['prev','Previous'],['next','Next']])$('#'+id).setAttribute('aria-label',label+(dayView?' day':' week'));
  const narrow=narrowMq.matches, sameMonth=!dayView&&ds[0].slice(0,7)===ds[6].slice(0,7);
  $('#range').textContent=narrow?(dayView?format(focus,dayFmt):(sameMonth?Number(ds[0].slice(8))+'–'+format(ds[6]):format(ds[0])+'–'+format(ds[6]))):dayView?format(focus,dayFmt)+' '+focus.slice(0,4):format(ds[0])+' – '+format(ds[6])+' '+ds[6].slice(0,4);
- if(state.demo){banner.append('Sample week. Your own calendar data isn’t shown yet.');banner.append(button('Start with a blank calendar',()=>{state.demo=false;persist();render()}))}
 
  if(syncMessage&&syncMessage.startsWith('Device storage'))banner.append(' '+syncMessage);
  if(!navigator.onLine||syncMessage.startsWith('Offline'))banner.append(' '+offlineText());
- const rows0=[...state.events,...(state.demo?example().events:[]),...(cached?.events||[])];
+ else if(syncMessage.startsWith('Can’t reach'))banner.append(' '+syncMessage);
+ else if(/sign-in (ended|\.)|no longer has your Google sign-in/.test(syncMessage)){banner.append(' '+syncMessage+' ');banner.append(button('Connect Google',connectGoogle))}
+ const rows0=[...state.events,...(cached?.events||[])];
  // Stays with check-in or check-out times get a small mark at that local time, like a diary note.
  // No mark when that day already has your own event for it ("Hotel check-in: Angermeyer Waterfront Inn").
  const sig=t=>new Set(foldWords(t).filter(w=>w.length>=4&&!/^(stay|hotel|check|estimated|time|from|with)$/.test(w)));
@@ -658,12 +653,31 @@ function offlineText(){const c=cache();if(!c)return 'Offline. This week hasn’t
 // The app asks it for a fresh access token whenever the current one is missing or about to expire.
 async function getToken(){
  try{
-  const r=await fetch('/auth/token',{method:'POST',credentials:'same-origin',cache:'no-store'});
-  if(r.status===401){session={connected:false,email:'',write:false};token='';expires=0;writeGranted=false;return false}
+  const r=await fetch('/auth/token',{method:'POST',credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(15000)});
+  if(r.status===401){
+   const why=(await r.json().catch(()=>({}))).why;
+   if(state.wasConnected)syncMessage=why==='no_cookie'?'This phone or browser no longer has your Google sign-in. Connect again.':'Your Google sign-in ended. Connect again.';
+   state.wasConnected=false;persist();
+   session={connected:false,email:'',write:false};token='';expires=0;writeGranted=false;return false}
   if(!r.ok)throw Error(r.status===503?'Google sign-in isn’t set up on this site yet.':'Google is unavailable right now. Try again soon.');
   const j=await r.json();token=j.access_token;expires=Date.now()+j.expires_in*1000-60000;writeGranted=!!j.write;
-  session={connected:true,email:j.email||'',write:!!j.write};return true
- }catch(e){syncMessage=e instanceof TypeError?offlineText():e.message;return false}
+  session={connected:true,email:j.email||'',write:!!j.write};retryDelay=15000;
+  if(!state.wasConnected){state.wasConnected=true;persist()}
+  if(syncMessage.startsWith('Offline')||syncMessage.startsWith('Can’t reach'))syncMessage='';
+  return true
+ }catch(e){
+  // Couldn't reach the sign-in check (no internet, slow connection, Google or the server down).
+  // That isn't a disconnection: keep the saved events and try again shortly.
+  const offline=e instanceof TypeError||!navigator.onLine;
+  syncMessage=offline?offlineText():state.wasConnected?'Can’t reach Google right now. You’re still connected; trying again.':e.message;
+  if(state.wasConnected)retryLater();
+  return false}
+}
+let retryDelay=15000,retryTimer=0;
+function retryLater(){
+ clearTimeout(retryTimer);
+ retryTimer=setTimeout(async()=>{retryDelay=Math.min(retryDelay*2,300000);
+  if(await getToken()){if(!state.calendars.length)await loadCalendars();else syncWeek()}else render()},retryDelay);
 }
 const ensureToken=async()=>isAuth()||getToken();
 function connectGoogle(){location.href='/auth/start'}
@@ -756,7 +770,7 @@ async function syncWeek(){
  }catch(e){if(epoch!==syncEpoch)return;syncMessage=e instanceof TypeError||!navigator.onLine?offlineText():e.message+' Saved events are still shown.'}
  finally{if(epoch===syncEpoch){syncing=false;render();if(monday!==keep&&session.connected)syncWeek()}}
 }
-function clearGoogle(){syncEpoch++;syncing=false;token='';expires=0;writeGranted=false;state.writePreferred=false;state.writeTarget='';state.cache={};state.calendars=[];state.selected=[];syncMessage='Disconnected. Google Calendar itself was not changed.';persist();render()}
+function clearGoogle(){syncEpoch++;state.wasConnected=false;clearTimeout(retryTimer);syncing=false;token='';expires=0;writeGranted=false;state.writePreferred=false;state.writeTarget='';state.cache={};state.calendars=[];state.selected=[];syncMessage='Disconnected. Google Calendar itself was not changed.';persist();render()}
 $('#disconnect').onclick=async()=>{if(writing)return;if(pendingWrite&&!confirm('One Google save is unconfirmed. Disconnecting will forget that save. Continue?'))return;pendingWrite=null;state.pendingWrite=null;try{await fetch('/auth/logout',{method:'POST',credentials:'same-origin'})}catch{}session={connected:false,email:'',write:false};clearGoogle()};$('#refresh').onclick=syncWeek;
 $('#forceSync').onclick=async()=>{
  if(!session.connected||!state.selected.length){openSync();return}
@@ -772,7 +786,7 @@ window.addEventListener('appinstalled',()=>{$('#install').hidden=true});
 if('serviceWorker'in navigator){const hadController=!!navigator.serviceWorker.controller;let reloaded=false;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController&&!reloaded&&!drag&&!document.querySelector('dialog[open]')){reloaded=true;location.reload()}});
  navigator.serviceWorker.register('./sw.js').then(r=>{setInterval(()=>r.update().catch(()=>{}),3600000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})}
-addEventListener('online',()=>{syncMessage='';if(session.connected)syncWeek();else getToken().then(ok=>{if(ok)syncWeek()})});
+addEventListener('online',()=>{retryDelay=15000;if(session.connected)syncWeek();else getToken().then(ok=>{if(ok)syncWeek();else render()})});
 addEventListener('offline',()=>render());
 render();
 (async()=>{

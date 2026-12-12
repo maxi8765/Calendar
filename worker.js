@@ -62,8 +62,20 @@ function sameOrigin(req, url) {
 async function sessionUser(req, env) {
   const id = cookies(req)[SESSION_COOKIE];
   if (!id) return null;
-  const row = await env.DB.prepare('SELECT u.* FROM sessions s JOIN users u ON u.sub = s.sub WHERE s.id_hash = ?').bind(await sha256(id)).first();
+  const hash = await sha256(id);
+  const row = await env.DB.prepare('SELECT u.*, s.last_seen AS seen FROM sessions s JOIN users u ON u.sub = s.sub WHERE s.id_hash = ?').bind(hash).first();
+  if (row && Date.now() - row.seen > 600000) await env.DB.prepare('UPDATE sessions SET last_seen = ? WHERE id_hash = ?').bind(Date.now(), hash).run();
   return row || null;
+}
+
+// A short record of sign-in outcomes, so a lost connection can be explained afterwards.
+async function note(env, sub, what) {
+  try {
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO auth_events (at, sub, what) VALUES (?, ?, ?)').bind(Date.now(), sub, what),
+      env.DB.prepare('DELETE FROM auth_events WHERE at < ?').bind(Date.now() - 90 * 86400000),
+    ]);
+  } catch {}
 }
 
 async function start(req, env, url) {
@@ -105,6 +117,7 @@ async function callback(req, env, url) {
   if (!r.ok) return back('failed');
   const t = await r.json();
   if (!t.refresh_token || !t.id_token) return back('failed');
+  await note(env, null, 'connected');
   // The ID token came straight from Google's token endpoint over TLS, so its payload can be read directly.
   const claims = JSON.parse(dec.decode(unb64url(t.id_token.split('.')[1])));
   const now = Date.now();
@@ -122,12 +135,18 @@ async function callback(req, env, url) {
 async function token(req, env, url) {
   if (req.method !== 'POST' || !sameOrigin(req, url)) return json({ error: 'forbidden' }, 403);
   const user = await sessionUser(req, env);
-  if (!user) return json({ error: 'not_connected' }, 401);
+  if (!user) {
+    // No cookie means the browser didn't send its sign-in; an unknown cookie means the server no longer has it.
+    const why = cookies(req)[SESSION_COOKIE] ? 'unknown_session' : 'no_cookie';
+    await note(env, null, why);
+    return json({ error: 'not_connected', why }, 401);
+  }
   const write = (user.scopes || '').split(' ').includes(WRITE_SCOPE);
   const now = Date.now();
   // If the client secret has changed, the stored login can't be unlocked. Forget it so the person reconnects.
   let refresh;
   try { refresh = await open(env, user.refresh_enc); } catch {
+    await note(env, user.sub, 'secret_changed');
     await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE sub = ?').bind(user.sub), env.DB.prepare('DELETE FROM users WHERE sub = ?').bind(user.sub)]);
     return json({ error: 'not_connected' }, 401, { 'Set-Cookie': setCookie(SESSION_COOKIE, '', 0) });
   }
@@ -141,6 +160,7 @@ async function token(req, env, url) {
   if (!r.ok) {
     // invalid_grant means the person removed access in their Google account, or the token expired.
     const body = await r.json().catch(() => ({}));
+    await note(env, user.sub, 'google_refused:' + (body.error || r.status));
     if (body.error === 'invalid_grant') {
       await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE sub = ?').bind(user.sub), env.DB.prepare('DELETE FROM users WHERE sub = ?').bind(user.sub)]);
       return json({ error: 'not_connected' }, 401, { 'Set-Cookie': setCookie(SESSION_COOKIE, '', 0) });
