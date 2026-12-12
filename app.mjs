@@ -125,9 +125,7 @@ function render(){
  $('#range').textContent=narrow?(dayView?format(focus,dayFmt):(sameMonth?Number(ds[0].slice(8))+'–'+format(ds[6]):format(ds[0])+'–'+format(ds[6]))):dayView?format(focus,dayFmt)+' '+focus.slice(0,4):format(ds[0])+' – '+format(ds[6])+' '+ds[6].slice(0,4);
 
  if(syncMessage&&syncMessage.startsWith('Device storage'))banner.append(' '+syncMessage);
- if(!navigator.onLine||syncMessage.startsWith('Offline'))banner.append(' '+offlineText());
- else if(syncMessage.startsWith('Can’t reach'))banner.append(' '+syncMessage);
- else if(/sign-in (ended|\.)|no longer has your Google sign-in/.test(syncMessage)){banner.append(' '+syncMessage+' ');banner.append(button('Connect Google',connectGoogle))}
+ if(/sign-in (ended|\.)|no longer has your Google sign-in/.test(syncMessage)){banner.append(' '+syncMessage+' ');banner.append(button('Connect Google',connectGoogle))}
  const today=now(),carried=ds.includes(today)?(state.pendingTasks||[]).map(t=>({...t,date:today,endDate:add(today,1)})):[];
  const rows0=[...state.events,...(cached?.events||[]),...carried];
  // Stays with check-in or check-out times get a small mark at that local time, like a diary note.
@@ -684,10 +682,18 @@ async function getToken(){
   return false}
 }
 let retryDelay=15000,retryTimer=0;
+// Quietly try again while the app is open; when it's in the background, wait until it's opened again.
+let needRetry=false;
 function retryLater(){
- clearTimeout(retryTimer);
- retryTimer=setTimeout(async()=>{retryDelay=Math.min(retryDelay*2,300000);
-  if(await getToken()){if(!state.calendars.length)await loadCalendars();else syncWeek()}else render()},retryDelay);
+ needRetry=true;clearTimeout(retryTimer);
+ if(document.hidden)return;
+ retryTimer=setTimeout(retryNow,retryDelay);
+}
+async function retryNow(){
+ if(document.hidden)return;
+ retryDelay=Math.min(retryDelay*2,300000);needRetry=false;
+ if(!session.connected){if(await getToken()){if(!state.calendars.length)await loadCalendars();else syncWeek()}else render()}
+ else syncWeek()
 }
 const ensureToken=async()=>isAuth()||getToken();
 function connectGoogle(){location.href='/auth/start'}
@@ -723,7 +729,7 @@ async function getAll(path,q={}){
  const out=[];let page,count=0,retried=false,auth=token;
  do{if(++count>40)throw Error('Too many calendar pages. Select fewer calendars or try a different week.');
  const u=new URL('https://www.googleapis.com/calendar/v3/'+path);Object.entries({...q,...(page?{pageToken:page}:{})}).forEach(([k,v])=>u.searchParams.set(k,v));
- const r=await fetch(u,{headers:{Authorization:'Bearer '+auth},cache:'no-store',referrerPolicy:'no-referrer'});
+ const r=await fetch(u,{headers:{Authorization:'Bearer '+auth},cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(20000)});
  if(r.status===401&&!retried){retried=true;token='';expires=0;if(await getToken()){auth=token;count--;continue}}
  if(!r.ok)throw await calendarError(r, path==='users/me/calendarList'?'Load calendar list':'Load events', r.status===401?'Reconnect to Google.':'');
  const json=await r.json();out.push(...(json.items||[]));page=json.nextPageToken;
@@ -810,8 +816,8 @@ async function syncWeek(){
   if(epoch!==syncEpoch)return;
   state.cache[keep]={checked:Date.now(),events:rows};
   pruneCache();
-  syncMessage='';persist();prefetchAround(keep,epoch)
- }catch(e){if(epoch!==syncEpoch)return;syncMessage=e instanceof TypeError||!navigator.onLine?offlineText():e.message+' Saved events are still shown.'}
+  syncMessage='';retryDelay=15000;needRetry=false;persist();prefetchAround(keep,epoch)
+ }catch(e){if(epoch!==syncEpoch)return;syncMessage=e instanceof TypeError||!navigator.onLine||e.name==='TimeoutError'?offlineText():e.message+' Saved events are still shown.';retryLater()}
  finally{if(epoch===syncEpoch){syncing=false;render();if(monday!==keep&&session.connected)syncWeek()}}
 }
 function clearGoogle(){syncEpoch++;state.wasConnected=false;clearTimeout(retryTimer);syncing=false;token='';expires=0;writeGranted=false;state.writePreferred=false;state.writeTarget='';state.cache={};state.pendingTasks=[];state.calendars=[];state.selected=[];syncMessage='Disconnected. Google Calendar itself was not changed.';persist();render()}
@@ -821,7 +827,8 @@ $('#forceSync').onclick=async()=>{
  await syncWeek();
  $('#savedStatus').textContent=syncMessage;
 };
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session.connected&&Date.now()-(cache()?.checked||0)>120000)syncWeek()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(retryTimer);return}
+ if(needRetry){retryDelay=15000;retryNow()}else if(session.connected&&Date.now()-(cache()?.checked||0)>120000)syncWeek()});
 setInterval(()=>{if(!document.hidden&&session.connected)syncWeek()},300000);
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('#install').hidden=false});
 $('#install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$('#install').hidden=true}};
