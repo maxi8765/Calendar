@@ -127,7 +127,8 @@ function render(){
  if(syncMessage&&syncMessage.startsWith('Device storage'))banner.append(' '+syncMessage);
  if(/sign-in (ended|\.)|no longer has your Google sign-in/.test(syncMessage)){banner.append(' '+syncMessage+' ');banner.append(button('Connect Google',connectGoogle))}
  const today=now(),carried=ds.includes(today)?(state.pendingTasks||[]).map(t=>({...t,date:today,endDate:add(today,1)})):[];
- const rows0=[...state.events,...(cached?.events||[]),...carried];
+ const hidden=new Set(state.hiddenGoogle||[]);
+ const rows0=[...state.events,...(cached?.events||[]).filter(r=>!hidden.has(r.id)),...carried];
  // Stays with check-in or check-out times get a small mark at that local time, like a diary note.
  // No mark when that day already has your own event for it ("Hotel check-in: Angermeyer Waterfront Inn").
  const sig=t=>new Set(foldWords(t).filter(w=>w.length>=4&&!/^(stay|hotel|check|estimated|time|from|with)$/.test(w)));
@@ -268,7 +269,7 @@ function eventButtons(){
  $('#saveEvent').textContent=enabled?'Save here and to Google':canWrite()?'Choose a writable calendar':'Connect Google to save';
  $('#localSave').hidden=false;
  $('#toGoogle').hidden=enabled;
- if(editGoogle){$('#saveTargetLabel').hidden=true;$('#localSave').hidden=true;$('#toGoogle').hidden=true;$('#saveEvent').textContent=canWrite()?'Save changes':'Connect Google to save'}
+ if(editGoogle){$('#saveTargetLabel').hidden=true;$('#localSave').hidden=false;$('#toGoogle').hidden=true;$('#saveEvent').textContent=canWrite()?'Save here and to Google':'Connect Google to save'}
  for(const x of [$('#saveEvent'),$('#localSave'),$('#toGoogle'),target])x.disabled=writing;
 }
 let editGoogle=null;
@@ -351,8 +352,11 @@ function eventData(forGoogle=true){
  if(end<=start)throw Error(endZ!==z?'The arrival must be after the departure. Check the end date.':'The end must be after the start. For an overnight event, change the end date.');
  return {title,d,a,b,ed,place:location,z,endPlace,endZ,start,end};
 }
+// "Save here only" on a Google event keeps the changed copy in Paper Calendar and hides the Google original here; Google isn't changed.
 function saveLocal(){if(!ef.reportValidity()||writing)return;try{const data=eventData(false);
+ const fromGoogle=editGoogle;if(fromGoogle)editId='';
  const row=data.allDay?{title:data.title,source:'Flat Calendar',id:editId||crypto.randomUUID(),date:data.d,endDate:data.endDate}:{title:data.title,source:'Flat Calendar',id:editId||crypto.randomUUID(),date:data.d,a:min(data.a),b:min(data.b),place:data.place,z:data.z};
+ if(fromGoogle){row.replaces=fromGoogle.id;state.hiddenGoogle=[...new Set([...(state.hiddenGoogle||[]),fromGoogle.id])]}
  state.events=state.events.filter(x=>x.id!==row.id);state.events.push(row);state.demo=false;persist();$('#event').close();setFocus(data.d);
 }catch(x){err(ef,x.message)}}
 $('#localSave').onclick=saveLocal;
@@ -422,7 +426,7 @@ function linkedText(box,text){
 function detail(e,d){$('#detailTitle').textContent=e.task?e.task.title:e.title;{const box=$('#detailDesc');linkedText(box,e.desc||'');box.hidden=!e.desc}
  {const m=$('#detailMap');const where=e.loc&&!/https?:\/\/|zoom\.us|meet\.google|teams\.microsoft/i.test(e.loc)?e.loc:'';m.hidden=!where;if(where){m.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(where);m.textContent='Map: '+where}}$('#detailTime').textContent=whenText(e,d);
  const a=$('#detailActions');a.replaceChildren(); if(e.source==='Flat Calendar'){
- a.append(button('Edit or save to Google',()=>{$('#detail').close();openEvent(d,hm(e.a??540),hm(Math.min(e.b??600,1439)),e)}),button('Delete',()=>{if(!confirm('Delete this local event?'))return;state.events=state.events.filter(x=>x.id!==e.id);persist();$('#detail').close();render()}));
+ a.append(button('Edit or save to Google',()=>{$('#detail').close();openEvent(d,hm(e.a??540),hm(Math.min(e.b??600,1439)),e)}),button('Delete',()=>{if(!confirm(e.replaces?'Delete this copy? The Google event will show again.':'Delete this local event?'))return;state.events=state.events.filter(x=>x.id!==e.id);if(e.replaces)state.hiddenGoogle=(state.hiddenGoogle||[]).filter(x=>x!==e.replaces);persist();$('#detail').close();render()}));
  }else if(e.source==='Google'){
   if(e.gid&&!state.calendars.find(c=>c.id===e.calendar)?.canWrite)a.append(el('span','sub','View only: '+(state.calendars.find(c=>c.id===e.calendar)?.name||'this calendar')+' can’t be changed from your account.'));
   if(e.gid&&state.calendars.find(c=>c.id===e.calendar)?.canWrite){
