@@ -203,6 +203,7 @@ function render(){
     if(e.mark)block.replaceChildren(el('b','',e.title));
     if(e.reversed){block.classList.add('reversed');block.replaceChildren(el('b','',e.title),el('span','arrives','↑ Lands '+parts(e.end,e.arr.z).time+' '+e.arr.name+', took off '+parts(e.start,e.z).time+' '+cityOf(e.z)));block.append(el('span','rev-arrow'))}
     else if(arrives)block.append(el('span','arrives',arrives));
+    {const txt=el('span','txt');txt.append(...block.childNodes);const arrow=txt.querySelector('.rev-arrow');if(arrow)block.append(arrow);block.prepend(txt)}
     block._entry=e;hoverable(block,e,d);
     if(movable(e)){block.classList.add('movable');block.append(el('span','resize-handle'))}
     column.append(block);
@@ -231,8 +232,12 @@ function render(){
  const vt=$('#viewToggle'),dv=$('#calendarView').value==='day';vt.dataset.view=dv?'day':'week';vt.setAttribute('aria-label',dv?'Switch to week view':'Switch to day view');
  $('#today').dataset.day=String(Number(now().slice(-2)));
  $('#prev').setAttribute('aria-label',dv?'Previous day':'Previous week');$('#next').setAttribute('aria-label',dv?'Next day':'Next week');
- fitHeader()
+ fitHeader();fitBlocks()
 }
+// Show only whole lines in short events, so text is never cut through the middle.
+function fitBlocks(){requestAnimationFrame(()=>{for(const t of document.querySelectorAll('.time-column .row:not(.mark) .txt')){
+ const r=t.parentElement,cs=getComputedStyle(r),lh=parseFloat(getComputedStyle(t).lineHeight)||12;
+ const room=r.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);t.style.webkitLineClamp=String(Math.max(1,Math.floor(room/lh+0.05)))}})}
 // On a phone the header must fit on one row. A larger phone font setting enlarges the text,
 // so shrink the header text step by step until nothing is cut off.
 function fitHeader(){
@@ -240,7 +245,7 @@ function fitHeader(){
  if(!narrowMq.matches)return;
  for(let s=1;top.scrollWidth>top.clientWidth+1&&s>0.55;){s=Math.round((s-0.05)*100)/100;top.style.setProperty('--hs',String(s))}
 }
-window.addEventListener('resize',()=>fitHeader());
+window.addEventListener('resize',()=>{fitHeader();fitBlocks()});
 function setFocus(d){if(!d)return;focus=d;try{sessionStorage.setItem('pc-focus',d)}catch{}miniMonth=d.slice(0,7);const w=week(d),changed=w!==monday;monday=w;render();if(changed&&session.connected)syncWeek()}
 const err=(form,msg)=>{form.querySelector('[data-error]').textContent=msg};
 document.querySelectorAll('dialog .close').forEach(x=>x.onclick=()=>x.closest('dialog').close());
@@ -529,7 +534,7 @@ $('#days').addEventListener('touchend',()=>{
 // The time between your fingers stays where it is. The zoom is remembered.
 const HOUR_MIN=18,HOUR_MAX=160;
 const hourHeight=()=>parseFloat(getComputedStyle($('#days')).getPropertyValue('--hour-height'))||42;
-function setHourHeight(h){h=Math.max(HOUR_MIN,Math.min(HOUR_MAX,h));document.documentElement.style.setProperty('--hour-height',h.toFixed(1)+'px');return h}
+function setHourHeight(h){h=Math.max(HOUR_MIN,Math.min(HOUR_MAX,h));document.documentElement.style.setProperty('--hour-height',h.toFixed(1)+'px');fitBlocks();return h}
 function zoomAround(clientY,h0,h){
  const list=$('#days'),grid=list.querySelector('.time-grid');if(!grid)return setHourHeight(h);
  const top=list.getBoundingClientRect().top,gridTop=grid.offsetTop;

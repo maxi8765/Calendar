@@ -262,3 +262,16 @@ input[list] { appearance: none; -webkit-appearance: none; }
 /* Check-in and check-out marks */
 .time-column .row.mark { background: #fff !important; color: #1f1f1f; border: 1px dashed #1f1f1f !important; font-size: 11px; }
 .time-column .row.mark b { font-size: 11px; font-weight: 500; }
+/* Spacing fixes: nothing touches or overlaps. */
+dialog:focus { outline: none; }
+#syncState { margin: 4px 0 14px; line-height: 1.4; }
+dialog .inline + .inline { margin-top: 10px; }
+#calendars { margin-top: 12px; }
+details.prompt { margin: 6px 0 12px; }
+#icsText { font: 14px/1.4 Roboto, Arial, sans-serif; margin-top: 12px; }
+#detailActions { margin-top: 14px; }
+/* Check-in and similar marks: one line, cut with … rather than a half-hidden second line. */
+.time-column .row.mark { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; padding-top: 1px; padding-bottom: 1px; }
+.time-column .row.mark b { display: inline; }
+.time-column .row .txt { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.time-column .row.mark b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
