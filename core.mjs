@@ -353,6 +353,20 @@ export function plainText(s) {
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
+// How to join a call: the Google Meet link, a dial-in number with its PIN, and the page of other numbers.
+export function joinInfo(e) {
+  const eps = e.conferenceData?.entryPoints || [],
+    https = u => (/^https:\/\//i.test(u || '') ? u : '');
+  const video = https(eps.find(x => x.entryPointType === 'video')?.uri) || https(e.hangoutLink);
+  const ph = eps.find(x => x.entryPointType === 'phone' && /^tel:/i.test(x.uri || ''));
+  const more = https(eps.find(x => x.entryPointType === 'more')?.uri);
+  const join = {};
+  if (video) join.video = video;
+  if (ph) join.phone = { uri: ph.uri, label: ph.label || ph.uri.replace(/^tel:/i, ''), ...(ph.pin ? { pin: ph.pin } : {}) };
+  if (more) join.more = more;
+  if (video || ph) join.name = e.conferenceData?.conferenceSolution?.name || 'Google Meet';
+  return Object.keys(join).length ? { join } : {};
+}
 export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
   if (e.status === 'cancelled' || e.attendees?.some(a => a.self && a.responseStatus === 'declined'))
     return null;
@@ -371,6 +385,7 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
     url: e.htmlLink,
     calendar: cal,
     primary,
+    ...joinInfo(e),
   };
   if (e.start?.date && e.end?.date) {
     const pz = zoneFromLocation(e.location, cities),

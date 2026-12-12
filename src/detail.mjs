@@ -106,6 +106,31 @@ export function detail(e, d) {
     box.hidden = !e.desc;
   }
   {
+    // Join links for a call: the meeting link, a phone number that dials the PIN too, and other numbers.
+    const box = $('#detailJoin'),
+      j = e.join || {},
+      link = (href, text) => {
+        const l = el('a', 'join-link', text);
+        l.href = href;
+        if (/^https:/i.test(href)) {
+          l.target = '_blank';
+          l.rel = 'noopener noreferrer';
+        }
+        return l;
+      };
+    box.replaceChildren();
+    const locUrl = /^https:\/\/\S+$/i.test((e.loc || '').trim()) ? e.loc.trim() : '';
+    if (j.video) box.append(link(j.video, 'Join with ' + (j.name || 'Google Meet')));
+    else if (locUrl) box.append(link(locUrl, 'Join the call'));
+    if (j.phone) {
+      const digits = j.phone.uri.replace(/^tel:/i, '').replace(/[^\d+]/g, ''),
+        pin = (j.phone.pin || '').replace(/\D/g, '');
+      box.append(link('tel:' + digits + (pin ? ',,' + pin + '#' : ''), 'Join by phone: ' + j.phone.label + (j.phone.pin ? ' · PIN ' + j.phone.pin + '#' : '')));
+    }
+    if (j.more) box.append(link(j.more, 'More phone numbers'));
+    box.hidden = !box.childElementCount;
+  }
+  {
     const m = $('#detailMap');
     const where = e.loc && !/https?:\/\/|zoom\.us|meet\.google|teams\.microsoft/i.test(e.loc) ? e.loc : '';
     m.hidden = !where;

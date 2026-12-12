@@ -1779,3 +1779,7 @@ details.prompt {
 .hover-card .when {
   white-space: pre-line;
 }
+
+/* Join links for calls in the details popup. */
+.join { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.join-link { color: #1f1f1f; font-weight: 500; }
