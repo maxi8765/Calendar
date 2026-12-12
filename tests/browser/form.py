@@ -22,6 +22,6 @@ async def main():
     await pg.click('#detailActions button:has-text("Edit")');await pg.wait_for_timeout(300)
     edit=await pg.eval_on_selector_all('#eventForm .inline button:not([hidden])',"n=>n.map(x=>x.textContent)")
     print(new,edit)
-    print('PASS' if new==['Save here and to Google'] and edit==['Save here and to Google'] else 'FAIL',errs)
+    print('PASS' if new==['Save'] and edit==['Save'] else 'FAIL',errs)
     await b.close()
 asyncio.run(main())

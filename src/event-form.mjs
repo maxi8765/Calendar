@@ -25,7 +25,7 @@ export function eventButtons() {
   else if (writable().find(c => c.primary)) target.value = writable().find(c => c.primary).id;
   $('#saveTargetLabel').hidden = !enabled;
   $('#saveEvent').textContent = enabled
-    ? 'Save here and to Google'
+    ? 'Save'
     : canWrite()
       ? 'Choose a writable calendar'
       : 'Connect Google to save';
@@ -33,7 +33,7 @@ export function eventButtons() {
   if (rt.editGoogle) {
     $('#saveTargetLabel').hidden = true;
     $('#toGoogle').hidden = true;
-    $('#saveEvent').textContent = canWrite() ? 'Save here and to Google' : 'Connect Google to save';
+    $('#saveEvent').textContent = canWrite() ? 'Save' : 'Connect Google to save';
   }
   for (const x of [$('#saveEvent'), $('#toGoogle'), target]) x.disabled = rt.writing;
 }

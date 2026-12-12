@@ -129,8 +129,8 @@ export function tripButtons() {
   b.textContent = !canWrite()
     ? 'Connect Google to save'
     : n
-      ? 'Save ' + n + ' here and to Google'
-      : 'Save here and to Google';
+      ? 'Save ' + n
+      : 'Save';
 }
 export function loadICS(text) {
   err(tripD, '');
