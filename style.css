@@ -276,5 +276,5 @@ details.prompt { margin: 6px 0 12px; }
 .time-column .row .txt { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .time-column .row.mark b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Google Tasks in the all-day row: white with a border, struck through when done. */
-.row.task { background: #fff !important; color: #1f1f1f !important; border: 1px solid #1f1f1f !important; }
-.row.task.done { text-decoration: line-through; color: #757575 !important; border-color: #9e9e9e !important; }
+.row.task { background: #e8e8e8 !important; color: #1f1f1f !important; border: 1px solid #e8e8e8 !important; }
+.row.task.done { text-decoration: line-through; color: #757575 !important; background: #f3f3f3 !important; border-color: #f3f3f3 !important; }
