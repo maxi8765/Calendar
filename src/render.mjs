@@ -461,7 +461,7 @@ export function render() {
                   offsetMinutes: undefined,
                 },
                 d,
-                zoneAt(rows, e.start, d),
+                e.callZ || zoneAt(rows, e.start, d),
               )
             : view(e, d, 'UTC');
           return v && withDayCount(longAsAllDay(v), e, d, dz);

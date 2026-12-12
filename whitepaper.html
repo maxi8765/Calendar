@@ -66,6 +66,7 @@
 <li>Its Location field is empty.</li>
 <li>Its Location is a web address, or names an online service: Zoom, Teams, Google Meet, Webex, Skype, or words such as online, virtual, video call, phone or call.</li>
 </ul>
+<p>A call reaches the calendar in one of two ways. Either the user created it in Google Calendar, which is where a Meet link comes from, or the user accepted an email invitation. In the first case the user may have chosen the call's time zone on purpose: a call set up in Lima time while planning from Brisbane says the user will be in Lima. So when the user is the organiser and the call's time zone differs from the calendar's home zone, the call goes on that zone's clock. Invitations carry the organiser's time zone, which says nothing about where the user will be, so for them, and for calls left in the home zone, the app works out the place as below.</p>
 <p>To find that place, the app reads two kinds of signal from the calendar, never the phone's location: in-person timed events, and all-day stays with a place, such as a hotel booking. A flight is the strongest signal, because it says exactly when the user changes place; a hotel stay says where the user sleeps from check-in to check-out (the booking's own times, or about 15:00 and 11:00).</p>
 <ol>
 <li>The app takes the latest signal that started before the call: an event's start, or a stay's check-in. The call goes on that place's clock.</li>

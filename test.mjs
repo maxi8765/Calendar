@@ -250,3 +250,13 @@ test('Other languages, car hire and cruises',()=>{
 test('a single-zone region names the zone for an unlisted town', () => {
   assert.equal(zoneFromLocation('Puerto Ayora, Galápagos, Ecuador'), 'Pacific/Galapagos');
 });
+
+test('a call you set in another zone on purpose keeps that zone; an invitation does not', () => {
+  const base = {status:'confirmed',hangoutLink:'https://meet.google.com/x',start:{dateTime:'2026-12-12T09:00:00-05:00',timeZone:'America/Lima'},end:{dateTime:'2026-12-12T09:30:00-05:00',timeZone:'America/Lima'}};
+  const mine = googleEvent({...base,id:'a',organizer:{self:true}},'c',true,'Australia/Brisbane');
+  const invite = googleEvent({...base,id:'b',organizer:{email:'x@y.com'}},'c',true,'Australia/Brisbane');
+  const homeZone = googleEvent({...base,id:'c',organizer:{self:true},start:{...base.start,timeZone:'Australia/Brisbane'}},'c',true,'Australia/Brisbane');
+  assert.equal(mine.callZ, 'America/Lima');
+  assert.equal(invite.callZ, undefined);
+  assert.equal(homeZone.callZ, undefined);
+});

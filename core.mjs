@@ -448,6 +448,12 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
         loc,
       ));
   if (floating) a.floating = true;
+  // A call you set up yourself with a time zone chosen on purpose (not your calendar's own) tells us
+  // where you'll be, so it goes on that clock. Invitations carry the organiser's zone, so they don't count.
+  const mine = e.organizer?.self || (!e.organizer && e.creator?.self) || (!e.organizer && !e.creator);
+  const raw = e.start.timeZone;
+  if (floating && mine && raw && validZone(raw) && !/^(UTC|GMT|Etc\/.*)$/.test(raw) && calZone && raw !== calZone)
+    a.callZ = raw;
   if (guess && !floating) a.zoneGuess = true;
   if (zone) {
     // Arrival zone: the event's own end zone if Google has one, otherwise the destination in a flight title.
