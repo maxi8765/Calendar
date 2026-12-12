@@ -49,7 +49,7 @@ export function view(ev,d,z){
 // Otherwise the last city name in the text wins, since addresses end with the city.
 const zoneCities={};
 for(const z of (Intl.supportedValuesOf?.('timeZone')||[]))zoneCities[z.split('/').pop().replaceAll('_',' ').toLowerCase()]=z;
-export function zoneFromLocation(loc,cities={}){
+export function zoneFromLocation(loc,cities={},out={}){
   if(!loc)return '';
   const words=loc.trim().split(/\s+/).length, airporty=/airport|aeropuerto|aeroporto|a[eé]roport|flughafen|terminal/i.test(loc);
   for(const m of loc.matchAll(/(^|[^A-Za-z])([A-Z]{3})(?=$|[^A-Za-z])/g)){
@@ -57,7 +57,7 @@ export function zoneFromLocation(loc,cities={}){
     const bracketed=new RegExp('[(\\[]\\s*'+code+'\\s*[)\\]]').test(loc);
     if(bracketed||airporty||words<=3)return z;
   }
-  return placeFromText(loc,cities);
+  return placeFromText(loc,cities,out);
 }
 // Reading a place from free text (an address or venue). A country, state or province in the text
 // (Canada, Nova Scotia, NS, NSW, QLD...) decides between places that share a name, and for a small town
@@ -80,7 +80,8 @@ function buildIndexes(){
   const extra={usa:'US','united states of america':'US',uk:'GB',england:'GB',scotland:'GB',wales:'GB','great britain':'GB',peru:'PE',brasil:'BR',mexico:'MX',espana:'ES',deutschland:'DE',nz:'NZ'};
   for(const [n,cc] of Object.entries(extra))countryIndex.set(cc+'|'+n,n);
 }
-export function placeFromText(loc,cities={}){
+// out.name is set to the place name as written, when one was recognised.
+export function placeFromText(loc,cities={},out={}){
   if(!loc)return '';
   if(!placeIndex)buildIndexes();
   const extraCities=new Map(Object.entries(cities).map(([k,z])=>[foldT(k),z]));
@@ -107,9 +108,9 @@ export function placeFromText(loc,cities={}){
     if(hinted){
       const keep=f.list.filter(e=>(e.cc&&cc.has(e.cc))||(e.region&&regions.has(e.region)));
       const byRegion=keep.filter(e=>e.region&&regions.has(e.region));
-      const z=pick(byRegion.length?byRegion:keep);if(z)return z;
+      const z=pick(byRegion.length?byRegion:keep);if(z){out.name=orig.slice(f.a,f.a+f.n).map(o=>o.w).join(' ');return z}
       if(!keep.length&&!f.list.some(e=>e.cc))continue;
-    }else{const z=pick(f.list.filter(e=>e.major));if(z)return z}
+    }else{const z=pick(f.list.filter(e=>e.major));if(z){out.name=orig.slice(f.a,f.a+f.n).map(o=>o.w).join(' ');return z}}
   }
   if(cc.size===1){const zs=countryZones.get([...cc][0]);if(zs&&zs.size===1)return [...zs][0]}
   return '';
@@ -154,13 +155,16 @@ export function googleEvent(e,cal,primary,calZone='',cities={}){
   let given=e.start.timeZone;if(given&&/^(UTC|GMT|Etc\/.*)$/.test(given))given=calZone||'';
   let zone=saved&&validZone(saved)?saved:'';
   if(!zone&&given&&validZone(given)&&calZone&&given!==calZone)zone=given;
-  if(!zone){const fromLoc=zoneFromLocation(e.location,cities);if(fromLoc&&validZone(fromLoc))zone=fromLoc}
-  if(!zone&&given&&validZone(given))zone=given;
+  if(!zone){const out={},fromLoc=zoneFromLocation(e.location,cities,out);if(fromLoc&&validZone(fromLoc)){zone=fromLoc;if(out.name)a.zName=out.name}}
+  // Only Google's own label is left: the app couldn't confirm the place, so the time is marked as a guess.
+  let guess=false;
+  if(!zone&&given&&validZone(given)){zone=given;guess=true}
   // A video call or an event with no place happens wherever you are that day, so the app shows it
   // on the clock of that day's in-person events. Events saved from Paper Calendar always have a place.
   const loc=(e.location||'').trim();
   const floating=!saved&&(!!e.hangoutLink||!!e.conferenceData?.entryPoints?.length||!loc||/https?:\/\/|zoom\.us|teams\.microsoft|meet\.google|webex|^(zoom|teams|google meet|meet|skype|online|virtual|video call|phone|call)\b/i.test(loc));
   if(floating)a.floating=true;
+  if(guess&&!floating)a.zoneGuess=true;
   if(zone){
     // Arrival zone: the event's own end zone if Google has one, otherwise the destination in a flight title.
     let arr=null;
@@ -170,7 +174,7 @@ export function googleEvent(e,cal,primary,calZone='',cities={}){
     return {...a,start,end,z:zone,...(arr&&arr.z!==zone?{arr}:{})}}
   const offset=e.start.dateTime.match(/([+-])(\d{2}):(\d{2})$/);
   const offsetMinutes=offset?(offset[1]==='-'?-1:1)*(Number(offset[2])*60+Number(offset[3])):0;
-  return {...a,start,end,offsetMinutes};
+  return {...a,start,end,offsetMinutes,...(floating?{}:{zoneGuess:true})};
 }
 const isDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'');
 // A new Google event. All-day events use dates; timed ones keep the start place's zone,

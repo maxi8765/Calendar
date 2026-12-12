@@ -55,6 +55,16 @@ const foldWords=t=>(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLow
 const deviceZone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone;
 // Where you are on a date: the zone most of that day's in-person events use (sessions, hotel stays,
 // flights, events saved here with a city). With none, the phone's own zone.
+// The clocks a day's in-person events are on, in the order they happen ("Quito → Galapagos" on a travel day).
+function dayZoneLabel(rows,d){
+ // Each clock is named after a place an event is at (Quito), falling back to the zone's own city (Guayaquil).
+ const seq=[],name={},push=(z,n)=>{if(!z||!validZone(z))return;if(n&&!name[z])name[z]=n.split(',')[0].trim();if(seq[seq.length-1]!==z)seq.push(z)};
+ const timed=rows.filter(e=>!e.floating&&!e.date&&!e.task&&e.z&&Number.isFinite(e.start)&&view(e,d,'UTC')).sort((x,y)=>x.start-y.start);
+ for(const e of timed){push(e.z,e.place||e.zName);if(e.arr?.z)push(e.arr.z,e.arr.name)}
+ if(!seq.length)for(const e of rows)if(e.date&&!e.task&&e.placeZ&&d>=e.date&&d<(e.endDate||add(e.date,1)))push(e.placeZ);
+ const names=[...new Set(seq.map(z=>name[z]||cityOf(z)))];
+ return names.length>3?names.slice(0,2).join(' → ')+' → …':names.join(' → ');
+}
 function dayZone(rows,d){
  const n={};const count=z=>{if(z&&validZone(z))n[z]=(n[z]||0)+1};
  for(const e of rows){
@@ -172,6 +182,7 @@ function render(){
   dateButton.setAttribute('aria-label','Show '+format(d,dayFmt));
   if(d===now())dateButton.setAttribute('aria-current','date');
   head.append(el('span','weekday',format(d,weekday)),dateButton);
+  {const zl=dayZoneLabel(rows,d);if(zl){const s=el('span','dayzone',zl);s.title='Times on this day are local to '+zl;head.append(s)}}
   headings.append(head);band.style.gridColumn=String(di+2);band.style.gridRow='1';allDay.append(band);grid.append(column);
   if(d===now()){head.classList.add('today');const line=el('div','now-line');line.style.top=(100*nowMinutes()/1440)+'%';column.append(line)}
   let entries;
@@ -205,6 +216,7 @@ function render(){
     if(e.mark)block.replaceChildren(el('b','',e.title));
     if(e.reversed){block.classList.add('reversed');block.replaceChildren(el('b','',e.title),el('span','arrives','↑ Lands '+parts(e.end,e.arr.z).time+' '+e.arr.name+', took off '+parts(e.start,e.z).time+' '+cityOf(e.z)));block.append(el('span','rev-arrow'))}
     else if(arrives)block.append(el('span','arrives',arrives));
+    if(e.zoneGuess){const g=el('span','guess-mark','?');g.title='Time zone guessed';block.prepend(g)}
     {const txt=el('span','txt');txt.append(...block.childNodes);const arrow=txt.querySelector('.rev-arrow');if(arrow)block.append(arrow);block.prepend(txt)}
     block._entry=e;hoverable(block,e,d);
     if(movable(e)){block.classList.add('movable');block.append(el('span','resize-handle'))}
@@ -405,7 +417,8 @@ $('#toGoogle').onclick=()=>{if(!ef.reportValidity())return;try{const e=eventData
  window.open('https://calendar.google.com/calendar/render?'+q,'_blank','noopener,noreferrer');
 }catch(e){err(ef,e.message)}};
 // The time line for an event, as the popup and the hover card show it.
-function whenText(e,d){
+function whenText(e,d){return whenText0(e,d)+(e.zoneGuess?'\nTime zone guessed: the location didn’t say where this is, so it’s shown on '+(e.z?cityOf(e.z)+' time, Google’s label':'the time Google gave')+'. Edit the event and add its city to fix it.':'')}
+function whenText0(e,d){
  const src=e.source==='Flat Calendar'?'Paper Calendar':e.source;
  if(e.date&&e.all){const last=add(e.endDate||add(e.date,1),-1);return (last>e.date?format(e.date,dayFmt)+' – '+format(last,dayFmt):format(e.date,dayFmt))+' · All day · '+src}
  if(!e.floating&&e.z&&Number.isFinite(e.start)&&Number.isFinite(e.end)&&(e.arr||e.all||!wholeDay(e))){const az=e.arr?.z||e.z,s0=parts(e.start,e.z),s1=parts(e.end,az);return format(s0.date,dayFmt)+' '+s0.time+' '+cityOf(e.z)+' → '+(s1.date!==s0.date?format(s1.date,dayFmt)+' ':'')+s1.time+' '+cityOf(az)+' · '+hm2(Math.round((e.end-e.start)/60000))}

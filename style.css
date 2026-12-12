@@ -278,3 +278,7 @@ details.prompt { margin: 6px 0 12px; }
 /* Google Tasks in the all-day row: white with a border, struck through when done. */
 .row.task { background: #e8e8e8 !important; color: #1f1f1f !important; border: 1px solid #e8e8e8 !important; }
 .row.task.done { text-decoration: line-through; color: #757575 !important; background: #f3f3f3 !important; border-color: #f3f3f3 !important; }
+/* Which clock each day is on, and events whose zone is a guess. */
+.dayhead .dayzone { display: block; font-size: 11px; line-height: 1.2; color: #5f6368; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; margin-top: 2px; }
+.guess-mark { display: inline-block; min-width: 1.1em; margin-right: 3px; text-align: center; font-weight: 700; border: 1px dashed currentColor; border-radius: 3px; line-height: 1.1; }
+#detailTime, .hover-card .when { white-space: pre-line; }
