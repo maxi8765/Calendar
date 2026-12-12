@@ -9,6 +9,8 @@ ev={'items':[
  {'id':'h','iCalUID':'h','status':'confirmed','summary':'Breakfast','location':'Quito, Ecuador','start':{'dateTime':'2026-12-10T07:00:00-05:00'},'end':{'dateTime':'2026-12-10T07:30:00-05:00'}},
  {'id':'f','iCalUID':'f','status':'confirmed','summary':'Flight AV1638: Quito to Baltra','location':'UIO','start':{'dateTime':'2026-12-10T09:00:00-05:00','timeZone':'America/Guayaquil'},'end':{'dateTime':'2026-12-10T11:00:00-06:00','timeZone':'Pacific/Galapagos'}},
  {'id':'c1','iCalUID':'c1','status':'confirmed','summary':'Call before flight','hangoutLink':'https://meet.google.com/a','start':{'dateTime':'2026-12-10T13:00:00Z'},'end':{'dateTime':'2026-12-10T13:30:00Z'}},
+ {'id':'s','iCalUID':'s','status':'confirmed','summary':'Stay at Angermeyer Waterfront Inn','location':'Puerto Ayora, Galápagos, Ecuador','start':{'date':'2026-12-10'},'end':{'date':'2026-12-14'}},
+ {'id':'c3','iCalUID':'c3','status':'confirmed','summary':'Call two days later','hangoutLink':'https://meet.google.com/c','start':{'dateTime':'2026-12-12T15:00:00Z'},'end':{'dateTime':'2026-12-12T15:30:00Z'}},
  {'id':'c2','iCalUID':'c2','status':'confirmed','summary':'Call after landing','hangoutLink':'https://meet.google.com/b','start':{'dateTime':'2026-12-10T19:00:00Z'},'end':{'dateTime':'2026-12-10T19:30:00Z'}}]}
 async def main():
   async with async_playwright() as p:
@@ -17,10 +19,10 @@ async def main():
     await ctx.route('**/auth/token',lambda r:r.fulfill(json={'access_token':'AT','expires_in':3000,'email':'ian@x','write':True}))
     await ctx.route('https://www.googleapis.com/**',lambda r:r.fulfill(json=cal if 'calendarList' in r.request.url else ev));await ctx.route('**cloudflareinsights**',lambda r:r.abort())
     pg=await ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-    await pg.add_init_script("sessionStorage.setItem('pc-focus','2026-12-10')")
+    await pg.add_init_script("sessionStorage.setItem('pc-focus','2026-12-10');sessionStorage.setItem('x','1')")
     await pg.goto(BASE);await pg.wait_for_timeout(2500)
     rows=await pg.eval_on_selector_all('.time-column .row',"n=>n.map(x=>x.getAttribute('aria-label'))")
     calls=[r for r in rows if 'Call' in r];print(calls)
-    print('PASS' if any('08:00–08:30 · Call before' in r for r in calls) and any('13:00–13:30 · Call after' in r for r in calls) else 'FAIL', errs)
+    print('PASS' if any('08:00–08:30 · Call before' in r for r in calls) and any('13:00–13:30 · Call after' in r for r in calls) and any('09:00–09:30 · Call two days later' in r for r in calls) else 'FAIL', errs)
     await b.close()
 asyncio.run(main())

@@ -186,12 +186,14 @@ const regionAbbr = {
 let placeIndex = null,
   countryIndex = null,
   regionIndex = null,
-  countryZones = null;
+  countryZones = null,
+  regionZones = null;
 function buildIndexes() {
   placeIndex = new Map();
   countryIndex = new Map();
   regionIndex = new Set();
   countryZones = new Map();
+  regionZones = new Map();
   const add = (k, v) => {
     k = foldT(k);
     if (!placeIndex.has(k)) placeIndex.set(k, []);
@@ -208,7 +210,12 @@ function buildIndexes() {
       region: p.region ? foldT(p.region) : '',
       major: foldT(p.z.split('/').pop().replaceAll('_', ' ')) === foldT(p.name),
     });
-    if (p.region) regionIndex.add(foldT(p.region));
+    if (p.region) {
+      regionIndex.add(foldT(p.region));
+      const rk = foldT(p.region);
+      if (!regionZones.has(rk)) regionZones.set(rk, new Set());
+      regionZones.get(rk).add(p.z);
+    }
     if (!countryZones.has(p.cc)) countryZones.set(p.cc, new Set());
     countryZones.get(p.cc).add(p.z);
     if (!countryIndex.has(p.cc)) {
@@ -301,6 +308,12 @@ export function placeFromText(loc, cities = {}, out = {}) {
         return z;
       }
     }
+  }
+  // A region or state named in the text that has a single time zone (Galapagos, Queensland) gives that zone,
+  // even for a town that isn't listed (Puerto Ayora).
+  if (regions.size) {
+    const zs = new Set([...regions].flatMap(r => [...(regionZones.get(r) || [])]));
+    if (zs.size === 1) return [...zs][0];
   }
   if (cc.size === 1) {
     const zs = countryZones.get([...cc][0]);

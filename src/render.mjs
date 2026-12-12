@@ -1,7 +1,7 @@
 // Drawing the calendar: day and week grids, the all-day row, stay marks, each day's clock, the mini month and hover cards.
 // Like Google, a timed event lasting a day or more sits in the all-day row on each day it covers.
 // "Day 2/7" for anything spanning several days, counted on the clock the event is shown on.
-import { add, hm, min, parts, stayKind, stayLabels, validZone, view, week } from '../core.mjs';
+import { add, at, hm, min, parts, stayKind, stayLabels, validZone, view, week } from '../core.mjs';
 import { detail, whenText } from './detail.mjs';
 import { $, button, el, iconButton } from './dom.mjs';
 import { openEvent } from './event-form.mjs';
@@ -87,19 +87,41 @@ export function dayZoneLabel(rows, d) {
   const names = [...new Set(seq.map(z => name[z] || cityOf(z)))];
   return names.length > 3 ? names.slice(0, 2).join(' → ') + ' → …' : names.join(' → ');
 }
-// Where you'll be when a call starts: the place of your last in-person event before it
-// (the arrival place, once a flight has landed), or of the next one if nothing comes before.
-// A last event more than a day earlier is stale, so that day's own events decide instead.
+// Where you'll be when a call starts, read from the calendar, never from the phone's location.
+// Signals are in-person timed events (a flight moves you to its arrival place once it lands) and
+// all-day stays with a place (a hotel puts you in its town from check-in to check-out, ~15:00 to ~11:00
+// unless the booking gives times). The latest signal that started before the call wins. A timed event
+// more than a day old is stale, but a stay counts for as long as it lasts. With nothing before the call,
+// the next event's place is used; with nothing near at all, the day's own events decide.
 export function zoneAt(rows, t, d) {
+  const signals = [];
+  for (const e of rows) {
+    if (e.floating || e.task) continue;
+    if (e.date) {
+      const z = e.placeZ;
+      if (!z || !validZone(z) || e.mark) continue;
+      const last = add(e.endDate || add(e.date, 1), -1),
+        inDate = e.stay?.in?.date || e.date,
+        outDate = e.stay?.out?.date || last;
+      const oneDay = inDate === outDate && !e.stay;
+      const start = at(inDate, oneDay ? '00:00' : e.stay?.in?.time || '15:00', z),
+        end = oneDay ? at(add(outDate, 1), '00:00', z) : at(outDate, e.stay?.out?.time || '11:00', z);
+      if (end > start) signals.push({ start, end, z, stay: true });
+    } else if (e.z && Number.isFinite(e.start) && validZone(e.z))
+      signals.push({ start: e.start, end: e.end, z: e.z, arr: e.arr });
+  }
   let prev = null,
     next = null;
-  for (const e of rows) {
-    if (e.floating || e.date || e.task || !e.z || !Number.isFinite(e.start) || !validZone(e.z)) continue;
-    if (e.start <= t) {
-      if (!prev || e.start > prev.start) prev = e;
-    } else if (!next || e.start < next.start) next = e;
-  }
-  if (prev && t - prev.end < 86400000) return prev.arr?.z && t >= prev.end ? prev.arr.z : prev.z;
+  for (const g of signals)
+    if (g.start <= t) {
+      if (!prev || g.start > prev.start) prev = g;
+    } else if (!next || g.start < next.start) next = g;
+  const fresh = g => (g.stay ? t < g.end : t - g.end < 86400000);
+  if (prev && fresh(prev)) return prev.arr?.z && t >= prev.end ? prev.arr.z : prev.z;
+  const staying = signals
+    .filter(g => g.stay && g.start <= t && t < g.end)
+    .sort((x, y) => y.start - x.start)[0];
+  if (staying) return staying.z;
   if (!prev && next && next.start - t < 86400000) return next.z;
   return dayZone(rows, d);
 }

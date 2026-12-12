@@ -246,3 +246,7 @@ test('Other languages, car hire and cruises',()=>{
  assert.equal(stayTimes('Cruise on the Santa Cruz II\nEmbarkation 3pm\nDisembarkation 8am','2026-12-10','2026-12-15').kind,'cruise');
  assert.equal(stayKind('Stay at Villa Beltramo'),'stay');assert.equal(stayKind('Avis rental car'),'car');assert.equal(stayKind('Galapagos'),null);
 });
+
+test('a single-zone region names the zone for an unlisted town', () => {
+  assert.equal(zoneFromLocation('Puerto Ayora, Galápagos, Ecuador'), 'Pacific/Galapagos');
+});

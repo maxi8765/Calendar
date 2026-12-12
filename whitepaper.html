@@ -66,12 +66,13 @@
 <li>Its Location field is empty.</li>
 <li>Its Location is a web address, or names an online service: Zoom, Teams, Google Meet, Webex, Skype, or words such as online, virtual, video call, phone or call.</li>
 </ul>
-<p>To find that place, the app looks at the user's in-person timed events around the call's start time:</p>
+<p>To find that place, the app reads two kinds of signal from the calendar, never the phone's location: in-person timed events, and all-day stays with a place, such as a hotel booking. A flight is the strongest signal, because it says exactly when the user changes place; a hotel stay says where the user sleeps from check-in to check-out (the booking's own times, or about 15:00 and 11:00).</p>
 <ol>
-<li>It takes the last in-person event that started before the call. The call goes on that event's clock, because that is where the user last was.</li>
-<li>If that event is a flight and the call starts after it lands, the call goes on the arrival place's clock instead. A call during a flight stays on the departure clock.</li>
-<li>If nothing comes before the call, it takes the next in-person event after it, because the user will be setting off from that place.</li>
-<li>If the nearest event is more than a day away, it is too stale to rely on. The app then counts the zones of that day's events, including all-day stays whose location gives a zone, and uses the most common. With no events at all, it uses the device's zone.</li>
+<li>The app takes the latest signal that started before the call: an event's start, or a stay's check-in. The call goes on that place's clock.</li>
+<li>If that signal is a flight and the call starts after it lands, the call goes on the arrival place's clock. A call during a flight stays on the departure clock.</li>
+<li>A timed event more than a day before the call is too stale to rely on, but a stay counts for as long as it lasts. So a call on the third morning of a hotel stay goes on the hotel's clock.</li>
+<li>If nothing comes before the call, the app takes the next event after it, because the user will be setting off from that place.</li>
+<li>With no signal near the call at all, the app counts the zones of that day's events and uses the most common, and failing that the device's zone.</li>
 </ol>
 <p>The floating event's instant is then drawn in the chosen zone. This is the behaviour that makes clashes visible. If a user is at a conference in Lima and a colleague in Sydney books a call for 09:00 Sydney time, the call shows at its Lima time beside the Lima sessions, so the overlap with a session is plain. On a travel day, a call before take-off shows on the departure city's clock and a call after landing on the arrival city's clock.</p>
 <h2>Flights, arrival zones, and flights that land before take-off</h2>
@@ -100,7 +101,7 @@
 <li>Airport codes. A three-letter code counts when it is in brackets ("Lima (LIM)"), next to the word airport, or in a short location such as "Cusco CUZ". The code's airport gives the zone. Requiring this context stops ordinary three-letter words being read as airports.</li>
 <li>Country, region and state hints. Words such as "Ecuador", "Queensland" or "NSW" narrow which city is meant.</li>
 <li>City names. With a hint, any listed town in that country or region counts. Without a hint, only major cities count, meaning cities that have an IANA zone named after them (Sydney, Lima, Guayaquil). Addresses end with the city, so the last city name in the text wins.</li>
-<li>Single-zone countries. If the text names a country that has only one time zone, such as Peru, that zone is used even when no city is recognised.</li>
+<li>Single-zone regions and countries. If the text names a region or a country that has only one time zone, such as Galápagos or Peru, that zone is used even when the town isn't listed (Puerto Ayora, for example).</li>
 </ol>
 <p>When the user types a place in the app's own event form, the same lists drive suggestions as they type, on phones and computers. Some names exist in several places: there are two Sydneys (New South Wales and Nova Scotia), and many San Joses. If the user types a bare name that matches a major city, that city is taken. If several smaller places share the name, the app shows the choices with region and country, for example "Sydney, New South Wales, Australia" and "Sydney, Nova Scotia, Canada", and asks the user to pick one.</p>
 <h2>Saving back to Google</h2>
