@@ -9,7 +9,9 @@ const SCOPES = [
   'openid', 'email',
   'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
   'https://www.googleapis.com/auth/calendar.events',
+  'https://www.googleapis.com/auth/tasks',
 ];
+const TASKS_SCOPE = 'https://www.googleapis.com/auth/tasks';
 const WRITE_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 const SESSION_COOKIE = 'pc_session';
 const FLOW_COOKIE = 'pc_oauth';
@@ -142,6 +144,7 @@ async function token(req, env, url) {
     return json({ error: 'not_connected', why }, 401);
   }
   const write = (user.scopes || '').split(' ').includes(WRITE_SCOPE);
+  const tasks = (user.scopes || '').split(' ').includes(TASKS_SCOPE);
   const now = Date.now();
   // If the client secret has changed, the stored login can't be unlocked. Forget it so the person reconnects.
   let refresh;
@@ -151,7 +154,7 @@ async function token(req, env, url) {
     return json({ error: 'not_connected' }, 401, { 'Set-Cookie': setCookie(SESSION_COOKIE, '', 0) });
   }
   if (user.access_enc && user.access_exp - now > 120000)
-    return json({ access_token: await open(env, user.access_enc), expires_in: Math.floor((user.access_exp - now) / 1000), email: user.email, write });
+    return json({ access_token: await open(env, user.access_enc), expires_in: Math.floor((user.access_exp - now) / 1000), email: user.email, write, tasks });
   const r = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -170,7 +173,7 @@ async function token(req, env, url) {
   const t = await r.json();
   const exp = now + t.expires_in * 1000;
   await env.DB.prepare('UPDATE users SET access_enc = ?, access_exp = ?, updated = ? WHERE sub = ?').bind(await seal(env, t.access_token), exp, now, user.sub).run();
-  return json({ access_token: t.access_token, expires_in: t.expires_in, email: user.email, write });
+  return json({ access_token: t.access_token, expires_in: t.expires_in, email: user.email, write, tasks });
 }
 
 async function logout(req, env, url) {
