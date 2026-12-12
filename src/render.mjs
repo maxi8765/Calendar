@@ -94,6 +94,11 @@ export function dayZoneLabel(rows, d) {
 // more than a day old is stale, but a stay counts for as long as it lasts. With nothing before the call,
 // the next event's place is used; with nothing near at all, the day's own events decide.
 export function zoneAt(rows, t, d) {
+  return whereAt(rows, t, d).z;
+}
+// The same, with the place's name and the reason, so the app can show the user what it assumed.
+const clean = s => (s || '').replace(/^(Stay(\s+at|:)|Hotel:|Car hire:?|Car rental:?)\s*/i, '').trim();
+export function whereAt(rows, t, d) {
   const signals = [];
   for (const e of rows) {
     if (e.floating || e.task) continue;
@@ -106,9 +111,16 @@ export function zoneAt(rows, t, d) {
       const oneDay = inDate === outDate && !e.stay;
       const start = at(inDate, oneDay ? '00:00' : e.stay?.in?.time || '15:00', z),
         end = oneDay ? at(add(outDate, 1), '00:00', z) : at(outDate, e.stay?.out?.time || '11:00', z);
-      if (end > start) signals.push({ start, end, z, stay: true });
+      if (end > start) signals.push({ start, end, z, stay: true, name: e.zName, title: clean(e.title) });
     } else if (e.z && Number.isFinite(e.start) && validZone(e.z))
-      signals.push({ start: e.start, end: e.end, z: e.z, arr: e.arr });
+      signals.push({
+        start: e.start,
+        end: e.end,
+        z: e.z,
+        arr: e.arr,
+        name: e.place || e.zName,
+        title: e.title,
+      });
   }
   let prev = null,
     next = null;
@@ -117,13 +129,26 @@ export function zoneAt(rows, t, d) {
       if (!prev || g.start > prev.start) prev = g;
     } else if (!next || g.start < next.start) next = g;
   const fresh = g => (g.stay ? t < g.end : t - g.end < 86400000);
-  if (prev && fresh(prev)) return prev.arr?.z && t >= prev.end ? prev.arr.z : prev.z;
-  const staying = signals
-    .filter(g => g.stay && g.start <= t && t < g.end)
-    .sort((x, y) => y.start - x.start)[0];
-  if (staying) return staying.z;
-  if (!prev && next && next.start - t < 86400000) return next.z;
-  return dayZone(rows, d);
+  const staying = g => ({ z: g.z, name: g.name, why: 'you’ll be staying at ' + g.title });
+  if (prev && fresh(prev)) {
+    if (prev.stay) return staying(prev);
+    if (prev.arr?.z && t >= prev.end)
+      return { z: prev.arr.z, name: prev.arr.name, why: 'you’ll have landed (' + prev.title + ')' };
+    if (prev.arr?.z) return { z: prev.z, name: prev.name, why: 'you’ll still be on ' + prev.title };
+    return { z: prev.z, name: prev.name, why: 'your last event before it is ' + prev.title };
+  }
+  const stay = signals.filter(g => g.stay && g.start <= t && t < g.end).sort((x, y) => y.start - x.start)[0];
+  if (stay) return staying(stay);
+  if (!prev && next && next.start - t < 86400000)
+    return { z: next.z, name: next.name, why: 'your next event after it is ' + next.title };
+  const z = dayZone(rows, d);
+  return {
+    z,
+    why:
+      z === deviceZone()
+        ? 'nothing nearby in your calendar, so this phone’s time zone'
+        : 'your other events that day',
+  };
 }
 export function dayZone(rows, d) {
   const n = {};
@@ -452,6 +477,12 @@ export function render() {
       const dz = dayZone(rows, d);
       entries = rows
         .map(e => {
+          // A call's clock is assumed, so it carries the place and the reason, shown on the block and in details.
+          const where = e.floating
+            ? e.callZ
+              ? { z: e.callZ, why: 'you set this call in that time zone' }
+              : whereAt(rows, e.start, d)
+            : null;
           const v = e.floating
             ? view(
                 {
@@ -459,9 +490,10 @@ export function render() {
                   zHome: e.z,
                   z: undefined,
                   offsetMinutes: undefined,
+                  where: { ...where, name: where.name ? where.name.split(',')[0].trim() : cityOf(where.z) },
                 },
                 d,
-                e.callZ || zoneAt(rows, e.start, d),
+                where.z,
               )
             : view(e, d, 'UTC');
           return v && withDayCount(longAsAllDay(v), e, d, dz);
@@ -505,7 +537,11 @@ export function render() {
         : e.arr && !e.all && parts(e.end, e.arr.z).time !== parts(e.end, e.z).time
           ? 'Arrives ' + parts(e.end, e.arr.z).time + ' ' + e.arr.name + ' time'
           : '';
-      block.title = (e.all ? 'All day' : span(e.a, e.b)) + ' · ' + e.title + (arrives ? ' · ' + arrives : '');
+      block.title =
+        (e.all ? 'All day' : span(e.a, e.b) + (e.where ? ' ' + e.where.name + ' time' : '')) +
+        ' · ' +
+        e.title +
+        (arrives ? ' · ' + arrives : '');
       block.setAttribute('aria-label', block.title);
       if (e.all) {
         hasAllDay = true;
@@ -543,7 +579,10 @@ export function render() {
       });
       block.style.top = (100 * e.a) / 1440 + '%';
       block.style.height = (100 * (e.b - e.a)) / 1440 + '%';
-      block.append(el('b', '', e.title), document.createTextNode(span(e.a, e.b)));
+      block.append(
+        el('b', '', e.title),
+        document.createTextNode(span(e.a, e.b) + (e.where ? ' ' + e.where.name : '')),
+      );
       if (e.mark) block.replaceChildren(el('b', '', e.title));
       if (e.reversed) {
         block.classList.add('reversed');

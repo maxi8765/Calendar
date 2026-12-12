@@ -375,7 +375,12 @@ export function joinInfo(e) {
   const more = https(eps.find(x => x.entryPointType === 'more')?.uri);
   const join = {};
   if (video) join.video = video;
-  if (ph) join.phone = { uri: ph.uri, label: ph.label || ph.uri.replace(/^tel:/i, ''), ...(ph.pin ? { pin: ph.pin } : {}) };
+  if (ph)
+    join.phone = {
+      uri: ph.uri,
+      label: ph.label || ph.uri.replace(/^tel:/i, ''),
+      ...(ph.pin ? { pin: ph.pin } : {}),
+    };
   if (more) join.more = more;
   if (video || ph) join.name = e.conferenceData?.conferenceSolution?.name || 'Google Meet';
   return Object.keys(join).length ? { join } : {};
@@ -401,13 +406,14 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
     ...joinInfo(e),
   };
   if (e.start?.date && e.end?.date) {
-    const pz = zoneFromLocation(e.location, cities),
+    const pout = {},
+      pz = zoneFromLocation(e.location, cities, pout),
       st = stayTimes(plainText(e.description || ''), e.start.date, e.end.date);
     return {
       ...a,
       date: e.start.date,
       endDate: e.end.date,
-      ...(pz ? { placeZ: pz } : {}),
+      ...(pz ? { placeZ: pz, ...(pout.name ? { zName: pout.name } : {}) } : {}),
       ...(st ? { stay: st } : {}),
     };
   }
@@ -420,13 +426,19 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
   // A bare UTC or GMT label is almost never where an event happens; treat it as no zone and use the calendar's.
   let given = e.start.timeZone;
   if (given && /^(UTC|GMT|Etc\/.*)$/.test(given)) given = calZone || '';
+  // zoneFrom records where the clock came from, so the details can say it and a wrong guess is easy to spot.
   let zone = saved && validZone(saved) ? saved : '';
-  if (!zone && given && validZone(given) && calZone && given !== calZone) zone = given;
+  if (zone) a.zoneFrom = 'saved';
+  if (!zone && given && validZone(given) && calZone && given !== calZone) {
+    zone = given;
+    a.zoneFrom = 'google';
+  }
   if (!zone) {
     const out = {},
       fromLoc = zoneFromLocation(e.location, cities, out);
     if (fromLoc && validZone(fromLoc)) {
       zone = fromLoc;
+      a.zoneFrom = 'location';
       if (out.name) a.zName = out.name;
     }
   }
@@ -435,6 +447,7 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
   if (!zone && given && validZone(given)) {
     zone = given;
     guess = true;
+    a.zoneFrom = 'label';
   }
   // A video call or an event with no place happens wherever you are that day, so the app shows it
   // on the clock of that day's in-person events. Events saved from Paper Calendar always have a place.
@@ -452,7 +465,15 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
   // where you'll be, so it goes on that clock. Invitations carry the organiser's zone, so they don't count.
   const mine = e.organizer?.self || (!e.organizer && e.creator?.self) || (!e.organizer && !e.creator);
   const raw = e.start.timeZone;
-  if (floating && mine && raw && validZone(raw) && !/^(UTC|GMT|Etc\/.*)$/.test(raw) && calZone && raw !== calZone)
+  if (
+    floating &&
+    mine &&
+    raw &&
+    validZone(raw) &&
+    !/^(UTC|GMT|Etc\/.*)$/.test(raw) &&
+    calZone &&
+    raw !== calZone
+  )
     a.callZ = raw;
   if (guess && !floating) a.zoneGuess = true;
   if (zone) {
@@ -467,6 +488,7 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
     }
     return { ...a, start, end, z: zone, ...(arr && arr.z !== zone ? { arr } : {}) };
   }
+  a.zoneFrom = 'offset';
   const offset = e.start.dateTime.match(/([+-])(\d{2}):(\d{2})$/);
   const offsetMinutes = offset
     ? (offset[1] === '-' ? -1 : 1) * (Number(offset[2]) * 60 + Number(offset[3]))

@@ -7,14 +7,40 @@ import { deleteGoogle, setTaskDone } from './google.mjs';
 import { render, wholeDay } from './render.mjs';
 import { cityOf, dayFmt, deviceZone, format, hm2, persist, span, state } from './store.mjs';
 export function whenText(e, d) {
-  return (
-    whenText0(e, d) +
-    (e.zoneGuess
-      ? '\nTime zone guessed: the location didn’t say where this is, so it’s shown on ' +
-        (e.z ? cityOf(e.z) + ' time, Google’s label' : 'the time Google gave') +
-        '. Edit the event and add its city to fix it.'
-      : '')
-  );
+  return whenText0(e, d) + clockNote(e);
+}
+// Which clock an event is shown on and why, so a wrong assumption is easy to catch.
+export function clockNote(e) {
+  if (e.date || e.mark || e.task) return '';
+  if (e.where)
+    return (
+      '\nShown on ' +
+      e.where.name +
+      ' time, assumed because ' +
+      e.where.why +
+      '. A call has no place of its own.'
+    );
+  const c = e.z ? cityOf(e.z) : '',
+    place = e.place || e.zName || c;
+  if (e.arr?.z)
+    return '\nLeaves on ' + (place || c) + ' time, lands on ' + (e.arr.name || cityOf(e.arr.z)) + ' time.';
+  switch (e.zoneFrom) {
+    case 'saved':
+      return '\nShown on ' + place + ' time, the place you entered.';
+    case 'google':
+      return '\nShown on ' + c + ' time, the time zone set on this event in Google.';
+    case 'location':
+      return '\nShown on ' + place + ' time, read from the location.';
+    case 'label':
+      return (
+        '\nTime zone guessed: the location didn’t say where this is, so it’s shown on ' +
+        c +
+        ' time, Google’s label. Edit the event and add its city to fix it.'
+      );
+    case 'offset':
+      return '\nShown at the time offset Google gave, with no time zone named.';
+  }
+  return '';
 }
 export function whenText0(e, d) {
   const src = e.source === 'Flat Calendar' ? 'Paper Calendar' : e.source;
@@ -125,7 +151,12 @@ export function detail(e, d) {
     if (j.phone) {
       const digits = j.phone.uri.replace(/^tel:/i, '').replace(/[^\d+]/g, ''),
         pin = (j.phone.pin || '').replace(/\D/g, '');
-      box.append(link('tel:' + digits + (pin ? ',,' + pin + '#' : ''), 'Join by phone: ' + j.phone.label + (j.phone.pin ? ' · PIN ' + j.phone.pin + '#' : '')));
+      box.append(
+        link(
+          'tel:' + digits + (pin ? ',,' + pin + '#' : ''),
+          'Join by phone: ' + j.phone.label + (j.phone.pin ? ' · PIN ' + j.phone.pin + '#' : ''),
+        ),
+      );
     }
     if (j.more) box.append(link(j.more, 'More phone numbers'));
     box.hidden = !box.childElementCount;
