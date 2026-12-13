@@ -1,4 +1,4 @@
-// First-open tips: four short pointers at the real controls, one at a time. Shown once per device;
+// First-open tips: one short pointer at each control on screen, one at a time. Shown once per device;
 // Help has "Show tips again".
 import { rt } from './store.mjs';
 
@@ -8,27 +8,52 @@ const visible = el => el && el.getClientRects().length && getComputedStyle(el).v
 const first = (...sels) => sels.map(s => document.querySelector(s)).find(visible);
 
 function steps() {
-  const list = [
+  const k = (phone, computer) => (touch ? phone : computer);
+  const all = [
+    { target: () => first('#today'), text: 'Today. Takes you back to today; the number is today’s date.' },
     {
-      target: () => first('.dayhead .date-number', '#viewToggle', '#calendarView'),
-      text: touch
-        ? 'Tap a date to see that day. The second button at the top left switches between day and week.'
-        : 'Click a date to see that day, or choose Day or Week at the top. Keys: D and W.',
+      target: () => first('#viewToggle', '#calendarView'),
+      text: k(
+        'Switches between day and week. You can also tap a date at the top of the week.',
+        'Choose Day or Week. You can also click a date at the top of the week, or press D or W.',
+      ),
     },
+    {
+      target: () => first('#prev'),
+      text: k('Back a week, or a day in day view. You can also swipe right.', 'Back a week, or a day in day view. Key: K.'),
+    },
+    {
+      target: () => first('#next'),
+      text: k('Forward a week, or a day in day view. You can also swipe left.', 'Forward a week, or a day in day view. Key: J.'),
+    },
+    {
+      target: () => first('#syncOpen'),
+      text: rt.session.connected
+        ? 'Google: choose which calendars show, sync now, add a travel itinerary, or disconnect.'
+        : 'Connect Google here to see your calendars.',
+    },
+    {
+      target: () => first('#newEvent', '#eventOpen'),
+      text: 'Add an event. It saves to your Google Calendar with the time zone of its place.',
+    },
+    { target: () => first('#mini'), text: 'Pick any date to jump to it.' },
     {
       target: () => first('#days'),
-      text: touch
-        ? 'Swipe left or right for the next or previous week. Pinch to zoom the hours.'
-        : 'Use the arrows, or J and K, to move between weeks. Ctrl and scroll to zoom the hours.',
+      text: k(
+        'Each day shows which clock it’s on under the date. Pinch to zoom the hours.',
+        'Each day shows which clock it’s on under the date. Ctrl and scroll to zoom the hours.',
+      ),
     },
     {
-      target: () => first('.time-column .row:not(.mark)', '#days'),
-      text: 'Tap any event for its details, where its time comes from, and its video call link.',
+      target: () => first('.time-column .row:not(.mark)'),
+      text: k(
+        'Tap an event for its details, where its time comes from, and its video call link.',
+        'Click an event for its details, where its time comes from, and its video call link. Drag it to move it.',
+      ),
     },
+    { target: () => first('#helpOpen'), text: 'Help: these tips again, how the app works, and privacy.' },
   ];
-  if (!rt.session.connected)
-    list.push({ target: () => first('#syncOpen'), text: 'Connect Google here to see your calendars.' });
-  return list;
+  return all.filter(x => x.target());
 }
 
 let layer = null;

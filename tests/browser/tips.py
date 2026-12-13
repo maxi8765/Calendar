@@ -13,16 +13,16 @@ async def main():
     pg=await ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
     await pg.goto(BASE);await pg.wait_for_timeout(2000)
     texts=[]
-    for i in range(6):
+    for i in range(14):
       if not await pg.query_selector('.tips'):break
       texts.append(await pg.text_content('.tip-box p'))
-      if i==0:await pg.screenshot(path='/tmp/tip1.png')
+      await pg.screenshot(path=f'/tmp/tip{i+1}.png')
       await pg.click('.tip-next');await pg.wait_for_timeout(200)
     for t in texts:print(' ',t)
     await pg.reload();await pg.wait_for_timeout(2000)
     again=await pg.query_selector('.tips')
     await pg.click('#helpOpen');await pg.wait_for_timeout(200);await pg.click('#tipsAgain');await pg.wait_for_timeout(300)
     replay=await pg.query_selector('.tips')
-    print('PASS' if len(texts)==4 and not again and replay else 'FAIL',errs)
+    print('PASS' if len(texts)>=8 and not again and replay else 'FAIL',errs)
     await b.close()
 asyncio.run(main())
