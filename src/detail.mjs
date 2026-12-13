@@ -33,9 +33,21 @@ export function clockNote(e) {
       return '\nShown on ' + place + ' time, read from the location.';
     case 'label':
       return (
-        '\nTime zone guessed: the location didn’t say where this is, so it’s shown on ' +
+        '\nTime zone guessed: ' +
+        (e.loc ? 'the location didn’t say where this is' : 'no location was given') +
+        ', so it’s shown on ' +
         c +
-        ' time, Google’s label. Edit the event and add its city to fix it.'
+        ' time, the zone it was entered in. Add its city to the location to fix it.'
+      );
+    case 'organiser':
+      return (
+        '\nTime zone guessed: ' +
+        (e.loc ? 'the location didn’t say where this is' : 'no location was given') +
+        ', so it’s shown on ' +
+        c +
+        ' time, the time zone of ' +
+        (e.by || 'the organiser') +
+        ', who sent the invitation.'
       );
     case 'offset':
       return '\nShown at the time offset Google gave, with no time zone named.';
@@ -219,13 +231,16 @@ export function detail(e, d) {
             ' can’t be changed from your account.',
         ),
       );
+    if (e.gid && e.locked)
+      a.append(el('span', 'sub', 'Only ' + (e.by || 'the organiser') + ' can change this invitation.'));
     if (e.gid && state.calendars.find(c => c.id === e.calendar)?.canWrite) {
-      a.append(
-        button('Edit', () => {
-          $('#detail').close();
-          openEvent(d, hm(e.a), hm(Math.min(e.b, 1439)), e);
-        }),
-      );
+      if (!e.locked)
+        a.append(
+          button('Edit', () => {
+            $('#detail').close();
+            openEvent(d, hm(e.a), hm(Math.min(e.b, 1439)), e);
+          }),
+        );
       a.append(
         button('Delete', async () => {
           if (!confirm('Delete this event from Google Calendar?')) return;

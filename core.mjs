@@ -399,7 +399,12 @@ function people(e) {
       ...(p.optional ? { opt: 1 } : {}),
     }))
     .sort((a, b) => (b.o || 0) - (a.o || 0));
-  return list.length ? { people: list } : {};
+  // Someone else's event with no guest list still shows who made it.
+  const o = e.organizer;
+  if (!list.length && o && !o.self && o.email && !/unknownorganizer@|@group\.calendar\.google\.com/i.test(o.email))
+    list.push({ n: o.displayName || o.email, ...(o.displayName ? { m: o.email } : {}), r: '', o: 1 });
+  // Just you on the list says nothing.
+  return list.some(p => !p.me) ? { people: list } : {};
 }
 export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
   if (e.status === 'cancelled' || e.attendees?.some(a => a.self && a.responseStatus === 'declined'))
@@ -444,9 +449,19 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
   let given = e.start.timeZone;
   if (given && /^(UTC|GMT|Etc\/.*)$/.test(given)) given = calZone || '';
   // zoneFrom records where the clock came from, so the details can say it and a wrong guess is easy to spot.
+  // Who made the event decides how far its time zone can be trusted. Your own events carry the zone you
+  // chose. Gmail's own events (flights, bookings) carry the real place's zone. An invitation carries the
+  // organiser's zone, which is usually just their home, so it's only a guess at where the meeting is.
+  const mine = !!(e.organizer?.self || e.creator?.self || (!e.organizer && !e.creator));
+  const fromGmail =
+    e.eventType === 'fromGmail' || /unknownorganizer@calendar\.google\.com/i.test(e.organizer?.email || '');
+  const invite = !mine && !fromGmail && !!e.organizer;
+  if (invite) a.by = e.organizer.displayName || e.organizer.email || '';
+  // Only the organiser can move an invitation, unless they let guests change it.
+  if (invite && !e.guestsCanModify) a.locked = true;
   let zone = saved && validZone(saved) ? saved : '';
   if (zone) a.zoneFrom = 'saved';
-  if (!zone && given && validZone(given) && calZone && given !== calZone) {
+  if (!zone && given && validZone(given) && calZone && given !== calZone && !invite) {
     zone = given;
     a.zoneFrom = 'google';
   }
@@ -464,14 +479,21 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
   if (!zone && given && validZone(given)) {
     zone = given;
     guess = true;
-    a.zoneFrom = 'label';
+    a.zoneFrom = invite ? 'organiser' : 'label';
   }
   // A video call happens wherever you are that day, so the app shows it on the clock of that day's
   // in-person events. An event with no place but no call link is not a call: it was written down at
   // the time Google holds, like an entry in a paper diary with no address next to it.
   const loc = (e.location || '').trim();
+  const online =
+    /https?:\/\/|zoom\.us|teams\.microsoft|meet\.google|webex|^(zoom|teams|google meet|meet|skype|online|virtual|video call|phone|call)\b/i.test(
+      loc,
+    );
+  // A place the app can read means you'll be there, even if Google added a Meet link on its own.
+  const placeKnown = !!loc && !online && !!zoneFromLocation(e.location, cities);
   const floating =
     !saved &&
+    !placeKnown &&
     (!!e.hangoutLink ||
       !!e.conferenceData?.entryPoints?.length ||
       (!loc && /\b(call|calls|zoom|skype|webex|facetime|whatsapp|video|phone|dial[- ]in|webinar)\b/i.test(e.summary || '')) ||
@@ -481,7 +503,6 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
   if (floating) a.floating = true;
   // A call you set up yourself with a time zone chosen on purpose (not your calendar's own) tells us
   // where you'll be, so it goes on that clock. Invitations carry the organiser's zone, so they don't count.
-  const mine = e.organizer?.self || (!e.organizer && e.creator?.self) || (!e.organizer && !e.creator);
   const raw = e.start.timeZone;
   if (
     floating &&

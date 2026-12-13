@@ -297,3 +297,32 @@ test('call wording in the title makes a call; a meeting with a place or none doe
  assert.ok(!t('Call in at the bank','Queen St, Brisbane').floating);
  assert.ok(t('Board','https://zoom.us/j/1').floating);
 });
+test('who made the event decides how far its zone is trusted',()=>{
+ const base={summary:'Meeting',start:{dateTime:'2026-12-21T10:30:00+11:00',timeZone:'Australia/Sydney'},end:{dateTime:'2026-12-21T11:30:00+11:00',timeZone:'Australia/Sydney'}};
+ const g=x=>googleEvent({id:'x',...base,...x},'primary',true,'Australia/Brisbane');
+ // Mine, zone set on purpose: trusted.
+ let e=g({organizer:{self:true}});assert.equal(e.zoneFrom,'google');assert.ok(!e.zoneGuess);
+ // Made by me on a shared calendar: still mine.
+ e=g({organizer:{email:'abc@group.calendar.google.com'},creator:{self:true}});assert.equal(e.zoneFrom,'google');
+ // An invitation: the organiser's home zone, so a guess, and who sent it is kept.
+ e=g({organizer:{email:'phil@onetime.sport',displayName:'Phil'},creator:{email:'phil@onetime.sport'}});
+ assert.equal(e.zoneFrom,'organiser');assert.ok(e.zoneGuess);assert.equal(e.by,'Phil');
+ assert.equal(e.z,'Australia/Sydney');assert.equal(e.people[0].n,'Phil');
+ // An invitation with a place the app knows: the place wins.
+ e=g({location:'Northgate, Brisbane',organizer:{email:'phil@onetime.sport'}});assert.notEqual(e.zoneFrom,'organiser');
+ // Gmail's own events (flights) carry the real place's zone.
+ e=g({eventType:'fromGmail',organizer:{email:'unknownorganizer@calendar.google.com'}});assert.equal(e.zoneFrom,'google');assert.ok(!e.zoneGuess);
+ // An invited call floats; an invited call never takes the organiser's zone on purpose.
+ e=g({hangoutLink:'https://meet.google.com/x',organizer:{email:'phil@onetime.sport'}});assert.ok(e.floating);assert.ok(!e.callZ);
+ e=g({hangoutLink:'https://meet.google.com/x',organizer:{self:true}});assert.equal(e.callZ,'Australia/Sydney');
+});
+test('an invitation can only be moved when the organiser lets guests change it',()=>{
+ const g=x=>googleEvent({id:'x',summary:'M',start:{dateTime:'2026-12-21T10:30:00+10:00'},end:{dateTime:'2026-12-21T11:30:00+10:00'},organizer:{email:'phil@onetime.sport'},...x},'primary',true,'Australia/Brisbane');
+ assert.ok(g({}).locked);assert.ok(!g({guestsCanModify:true}).locked);
+ assert.ok(!googleEvent({id:'y',summary:'M',start:{dateTime:'2026-12-21T10:30:00+10:00'},end:{dateTime:'2026-12-21T11:30:00+10:00'},organizer:{self:true}},'primary',true,'Australia/Brisbane').locked);
+});
+test('a written place beats a Meet link Google added on its own',()=>{
+ const e=googleEvent({id:'q',summary:'Airport check-in: QF625 and boarding passes through to Lima',location:'Qantas check-in desk, Brisbane Airport Domestic Terminal',hangoutLink:'https://meet.google.com/wpa-brwy-feb',creator:{email:'maxwell.ian@gmail.com',self:true},organizer:{email:'h437m9tebae6aehjla0knn0fmo@group.calendar.google.com',displayName:'Ian & Nic'},start:{dateTime:'2026-12-02T10:30:00+10:00',timeZone:'Australia/Brisbane'},end:{dateTime:'2026-12-02T11:00:00+10:00',timeZone:'Australia/Brisbane'}},'primary',true,'Australia/Brisbane');
+ assert.ok(!e.floating);assert.equal(e.z,'Australia/Brisbane');assert.ok(!e.locked);assert.ok(!e.zoneGuess);
+ assert.equal(e.people,undefined);
+});

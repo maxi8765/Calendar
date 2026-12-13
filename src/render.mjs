@@ -744,5 +744,6 @@ export const movable = e =>
   (e.source === 'Flat Calendar' ||
     (e.source === 'Google' &&
       !!e.gid &&
+      !e.locked &&
       wholeDay(e) &&
       !!state.calendars.find(c => c.id === e.calendar)?.canWrite));
