@@ -407,8 +407,9 @@ function people(e) {
   return list.some(p => !p.me) ? { people: list } : {};
 }
 export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
-  if (e.status === 'cancelled' || e.attendees?.some(a => a.self && a.responseStatus === 'declined'))
-    return null;
+  // Cancelled events are gone from Google too. Declined ones still show in Google, so they show here, crossed out.
+  if (e.status === 'cancelled') return null;
+  const declined = !!e.attendees?.some(a => a.self && a.responseStatus === 'declined');
   const id =
     (e.iCalUID || cal + ':' + e.id) +
     '|' +
@@ -426,6 +427,7 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
     primary,
     ...joinInfo(e),
     ...people(e),
+    ...(declined ? { declined: true, busy: false } : {}),
   };
   if (e.start?.date && e.end?.date) {
     const pout = {},
@@ -439,9 +441,11 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
       ...(st ? { stay: st } : {}),
     };
   }
-  const start = Date.parse(e.start?.dateTime),
-    end = Date.parse(e.end?.dateTime);
-  if (!Number.isFinite(start) || end <= start) return null;
+  const start = Date.parse(e.start?.dateTime);
+  // An event with no length (a reminder) or a broken end still shows, at its start.
+  let end = Date.parse(e.end?.dateTime);
+  if (!Number.isFinite(start)) return null;
+  if (!Number.isFinite(end) || end <= start) end = start + 60000;
   // Zone order: one Paper Calendar saved; one set on purpose in Google (different from the calendar's own);
   // one read from the location; then whatever Google sent.
   const saved = e.extendedProperties?.private?.paperCalendarZone;

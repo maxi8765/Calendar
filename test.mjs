@@ -326,3 +326,11 @@ test('a written place beats a Meet link Google added on its own',()=>{
  assert.ok(!e.floating);assert.equal(e.z,'Australia/Brisbane');assert.ok(!e.locked);assert.ok(!e.zoneGuess);
  assert.equal(e.people,undefined);
 });
+test('declined, zero-length and broken-end events are kept, not dropped',()=>{
+ const t={start:{dateTime:'2026-12-21T10:30:00+10:00',timeZone:'Australia/Brisbane'},end:{dateTime:'2026-12-21T10:30:00+10:00',timeZone:'Australia/Brisbane'}};
+ const z=googleEvent({id:'z',summary:'Reminder',...t},'primary',true,'Australia/Brisbane');
+ assert.ok(z && z.end>z.start);
+ const d=googleEvent({id:'d',summary:'Declined',...t,attendees:[{self:true,responseStatus:'declined'}]},'primary',true,'Australia/Brisbane');
+ assert.ok(d.declined && d.busy===false);
+ assert.equal(googleEvent({id:'c',status:'cancelled',...t},'primary',true,'Australia/Brisbane'),null);
+});

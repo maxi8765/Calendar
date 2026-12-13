@@ -1,4 +1,4 @@
-# Calls entered on Brisbane time that fall on the day before where you'll be still show, on the right day.
+# Checksum on Ian's real 16-22 Dec events: every Google event is drawn somewhere. Calls entered on Brisbane time that fall on the day before where you'll be still show, on the right day.
 import asyncio
 from playwright.async_api import async_playwright
 import os
@@ -33,10 +33,12 @@ async def main():
     await pg.goto(BASE);await pg.wait_for_timeout(2500)
     await pg.click('#viewToggle');await pg.wait_for_timeout(300)
     out={}
-    for d in ['2026-12-17','2026-12-18','2026-12-21','2026-12-22']:
+    for d in ['2026-12-15','2026-12-16','2026-12-17','2026-12-18','2026-12-19','2026-12-20','2026-12-21','2026-12-22']:
       await pg.evaluate(f"sessionStorage.setItem('pc-focus','{d}')");await pg.reload();await pg.wait_for_timeout(2000)
       await pg.click('#viewToggle');await pg.wait_for_timeout(400)
       out[d]=await pg.eval_on_selector_all('.row',"n=>n.map(x=>(x.closest('[data-date]')?.dataset.date||'allday')+' '+x.textContent)");print(' ',d,out[d])
-    ok=any('Phone call with Mike' in r and '11:00' in r for r in out['2026-12-22']) and any('Hold' in r and '14:00' in r for r in out['2026-12-22'])
+    seen=' '.join(x for v in out.values() for x in v)
+    missing=[e['summary'] for e in ev['items'] if e['summary'] not in seen];print(' missing:',missing)
+    ok=not missing and any('Phone call with Mike' in r and '11:00' in r for r in out['2026-12-22']) and any('Hold' in r and '14:00' in r for r in out['2026-12-22'])
     print('PASS' if ok else 'FAIL',errs);await pg.screenshot(path='/tmp/people.png');await b.close()
 asyncio.run(main())

@@ -102,7 +102,7 @@ const clean = s => (s || '').replace(/^(Stay(\s+at|:)|Hotel:|Car hire:?|Car rent
 export function whereAt(rows, t, d, home) {
   const signals = [];
   for (const e of rows) {
-    if (e.floating || e.task) continue;
+    if (e.floating || e.task || e.declined) continue;
     if (e.date) {
       const z = e.placeZ;
       if (!z || !validZone(z) || e.mark) continue;
@@ -155,13 +155,37 @@ export function whereAt(rows, t, d, home) {
     return { z: home, why: 'nothing in your calendar says where you’ll be, so the time it was entered in' };
   return { z: deviceZone(), why: 'nothing in your calendar says where you’ll be, so this phone’s time zone' };
 }
+const safeWhere = (fn, e) => {
+  try {
+    return fn(e).z;
+  } catch {
+    return '';
+  }
+};
+// The first day on screen an event belongs on, worked out the same way the drawing does, or ''.
+export function shownOn(e, ds, where) {
+  const inView = (a, b) => ds.find(d => d >= a && d <= b) || '';
+  if (e.date) return inView(e.date, add(e.endDate || add(e.date, 1), -1));
+  if (!Number.isFinite(e.start)) return '';
+  const end = Math.max(e.start, (e.end || e.start) - 1);
+  if (e.floating) {
+    const z = e.callZ || safeWhere(where, e) || e.z || 'UTC';
+    return inView(parts(e.start, z).date, parts(end, z).date);
+  }
+  if (e.z) return inView(parts(e.start, e.z).date, parts(end, e.arr?.z || e.z).date);
+  if (e.offsetMinutes != null) {
+    const s = m => new Date(m + e.offsetMinutes * 60000).toISOString().slice(0, 10);
+    return inView(s(e.start), s(end));
+  }
+  return inView(parts(e.start, 'UTC').date, parts(end, 'UTC').date);
+}
 export function dayZone(rows, d, none = deviceZone()) {
   const n = {};
   const count = z => {
     if (z && validZone(z)) n[z] = (n[z] || 0) + 1;
   };
   for (const e of rows) {
-    if (e.floating) continue;
+    if (e.floating || e.declined) continue;
     if (e.date) {
       if (d >= e.date && d < (e.endDate || add(e.date, 1))) count(e.placeZ || (e.date === d ? e.z : ''));
     } else if (e.z && view(e, d, 'UTC')) count(e.z);
@@ -329,7 +353,15 @@ export function render() {
         }))
       : [];
   const hidden = new Set([...(state.hiddenGoogle || []), ...(state.pendingDeletes || []).map(x => x.id)]);
-  const rows0 = [...state.events, ...(cached?.events || []).filter(r => !hidden.has(r.id)), ...carried];
+  // A zone the phone doesn't know can't break the page: that event falls back to the time Google gave.
+  const sane = e => {
+    if (e.z && !validZone(e.z)) e = { ...e, z: undefined, zoneGuess: true, zoneFrom: 'offset', offsetMinutes: e.offsetMinutes ?? 0 };
+    if (e.arr?.z && !validZone(e.arr.z)) e = { ...e, arr: undefined };
+    if (e.callZ && !validZone(e.callZ)) e = { ...e, callZ: undefined };
+    if (e.placeZ && !validZone(e.placeZ)) e = { ...e, placeZ: undefined };
+    return e;
+  };
+  const rows0 = [...state.events, ...(cached?.events || []).filter(r => !hidden.has(r.id)), ...carried].map(sane);
   // Stays with check-in or check-out times get a small mark at that local time, like a diary note.
   // No mark when that day already has your own event for it ("Hotel check-in: Angermeyer Waterfront Inn").
   const sig = t =>
@@ -460,7 +492,9 @@ export function render() {
   grid.append(clock);
   let hasAllDay = false;
   const spanMode = !narrow && !dayView,
-    spans = new Map();
+    spans = new Map(),
+    drawn = new Set(),
+    bands = new Map();
   for (const [di, d] of ds.entries()) {
     const head = el('div', 'dayhead'),
       band = el('div', 'all-cell'),
@@ -491,6 +525,7 @@ export function render() {
       }
     }
     headings.append(head);
+    bands.set(d, band);
     band.style.gridColumn = String(di + 2);
     band.style.gridRow = '1';
     allDay.append(band);
@@ -502,10 +537,16 @@ export function render() {
       column.append(line);
     }
     let entries;
-    try {
-      const dz = dayZone(rows, d);
+    {
+      let dz;
+      try {
+        dz = dayZone(rows, d);
+      } catch {
+        dz = deviceZone();
+      }
       entries = rows
         .map(e => {
+         try {
           // A call's clock is assumed, so it carries the place and the reason, shown on the block and in details.
           const where = e.floating
             ? e.callZ
@@ -526,13 +567,14 @@ export function render() {
               )
             : view(e, d, 'UTC');
           return v && withDayCount(longAsAllDay(v), e, d, dz);
+         } catch {
+          return null;
+         }
         })
         .filter(Boolean)
         .sort((a, b) => a.a - b.a || b.b - a.b);
-    } catch {
-      column.append(el('p', 'sub', 'This date has no usable local clock.'));
-      continue;
     }
+    for (const v of entries) drawn.add(v.id ?? v.stayOf?.id);
     column.dataset.date = d;
     let group = [],
       ends = [];
@@ -551,7 +593,7 @@ export function render() {
           if (suppressClick) return;
           detail(e.stayOf || e, d);
         },
-        'row ' + (e.busy === false ? 'note' : 'event') + (e.mark ? ' mark' : ''),
+        'row ' + (e.busy === false ? 'note' : 'event') + (e.mark ? ' mark' : '') + (e.declined ? ' declined' : ''),
       );
       const arrives = e.reversed
         ? 'Takes off ' +
@@ -653,6 +695,28 @@ export function render() {
       column.append(block);
     }
     finishGroup();
+  }
+  // Checksum: every event that falls on a day on screen must be drawn. If the usual drawing missed one,
+  // it goes in that day's all-day row with its time, so no Google event is ever silently left out.
+  for (const e of rows0) {
+    if (!e.id || drawn.has(e.id)) continue;
+    let d, z;
+    try {
+      d = shownOn(e, ds, callWhere);
+      z = e.floating ? e.callZ || safeWhere(callWhere, e) || e.z : e.z;
+      if (z) parts(0, z);
+    } catch {
+      // Its clock is unusable, so fall back to the time Google gave, in UTC.
+      z = '';
+      d = shownOn({ ...e, z: undefined, floating: false, arr: undefined }, ds, callWhere);
+    }
+    if (!d) continue;
+    console.warn('Paper Calendar: drawing a missed event', e.title, e.id);
+    const t = Number.isFinite(e.start) ? parts(e.start, z || 'UTC').time + ' ' + (z ? cityOf(z) : 'UTC') + ' · ' : '';
+    const b = button(t + e.title, () => detail(e, d), 'row event rescue' + (e.declined ? ' declined' : ''));
+    bands.get(d).append(b);
+    hasAllDay = true;
+    drawn.add(e.id);
   }
   // On a computer's week view, events covering several days are one bar across those days, like Google.
   if (spanMode && spans.size) {
