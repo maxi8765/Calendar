@@ -32,22 +32,34 @@ $('#install').onclick = async () => {
 window.addEventListener('appinstalled', () => {
   $('#install').hidden = true;
 });
-// When a new version of the app is deployed, its service worker takes over; reload once so the page runs the new code.
+// When a new version of the app is deployed, its service worker takes over; reload once so the page runs
+// the new code. If you're in the middle of something (a form open, dragging), wait until you've finished.
 if ('serviceWorker' in navigator) {
   const hadController = !!navigator.serviceWorker.controller;
-  let reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (hadController && !reloaded && !drag && !document.querySelector('dialog[open]')) {
+  let pending = false,
+    reloaded = false;
+  const reloadIfFree = () => {
+    if (pending && !reloaded && !drag && !document.querySelector('dialog[open]')) {
       reloaded = true;
       location.reload();
     }
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return;
+    pending = true;
+    reloadIfFree();
   });
+  document.addEventListener('close', () => setTimeout(reloadIfFree, 300), true);
+  addEventListener('pointerup', () => setTimeout(reloadIfFree, 300));
   navigator.serviceWorker
     .register('/sw.js', { scope: '/' })
     .then(r => {
-      setInterval(() => r.update().catch(() => {}), 3600000);
+      setInterval(() => {
+        if (!document.hidden) r.update().catch(() => {});
+      }, 900000);
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) r.update().catch(() => {});
+        reloadIfFree();
       });
     })
     .catch(() => {});
