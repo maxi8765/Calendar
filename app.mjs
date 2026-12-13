@@ -42,7 +42,7 @@ if ('serviceWorker' in navigator) {
     }
   });
   navigator.serviceWorker
-    .register('./sw.js')
+    .register('/sw.js', { scope: '/' })
     .then(r => {
       setInterval(() => r.update().catch(() => {}), 3600000);
       document.addEventListener('visibilitychange', () => {

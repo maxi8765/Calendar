@@ -1,40 +1,234 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><meta name="description" content="See the week in the local time of where you'll actually be."><title>Paper Calendar</title><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg"><link rel="apple-touch-icon" href="./icon-192.png"><link rel="stylesheet" href="./style.css"><script type="module" src="./app.mjs"></script></head>
-<body><header><div class="top"><h1 class="brand"><img src="./icon.svg" alt="" width="36" height="36"> Paper Calendar</h1><div class="period"><button id="today">Today</button><button id="prev" class="icon" aria-label="Previous week"><img class="control-icon" src="./assets/calendar/icons/chevron-back.svg" alt=""></button><button id="next" class="icon" aria-label="Next week"><img class="control-icon" src="./assets/calendar/icons/chevron-forward.svg" alt=""></button><h2 id="range"></h2></div><div class="view"><button type="button" id="forceSync">Force sync</button><input id="jump" type="date" aria-label="Go to date"><select id="calendarView" aria-label="Calendar view"><option value="week">Week</option><option value="day">Day</option></select></div><div class="top-actions"><button id="install" hidden>Install app</button><button id="syncOpen">Google<span class="wide"> Calendar</span></button></div><button id="viewToggle" class="phone-only" type="button" aria-label="Switch view"></button><button id="newEvent" class="phone-only" type="button" aria-label="New event"></button></div></header>
-<div class="shell"><aside class="side"><button id="eventOpen" class="create"><img class="control-icon" src="./assets/calendar/icons/add.svg" alt=""> Create</button><div id="mini" aria-label="Month"></div></aside>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paper Calendar: every event at the local time where it happens</title>
+<meta name="description" content="Paper Calendar shows your Google Calendar with every flight, hotel and meeting at the local time of its own place, like a paper diary. Free calendar app for planning trips across time zones.">
+<link rel="canonical" href="https://papercalendar.win/">
+<meta name="robots" content="index,follow">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Paper Calendar">
+<meta property="og:title" content="Paper Calendar: every event at the local time where it happens">
+<meta property="og:description" content="Plan trips across time zones. Flights, hotels and meetings on the clock of their own place, read from your Google Calendar.">
+<meta property="og:url" content="https://papercalendar.win/">
+<meta property="og:image" content="https://papercalendar.win/icon-512.png">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<script>
+// The installed app opens straight into the calendar, even from an older install that started here.
+if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) location.replace('/app/');
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Paper Calendar",
+  "url": "https://papercalendar.win/",
+  "description": "A calendar app that shows every event in your Google Calendar at the local time of the place where it happens, for planning trips across time zones.",
+  "applicationCategory": "ProductivityApplication",
+  "operatingSystem": "Any, in a web browser; installable on Android, iPhone and computers",
+  "browserRequirements": "Requires JavaScript",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "AUD" },
+  "author": { "@type": "Person", "name": "Ian Maxwell", "email": "maxwell.comms@gmail.com" },
+  "featureList": [
+    "Shows each Google Calendar event at the local time of its place",
+    "Flights from local take-off time to local landing time",
+    "Video calls on the clock of where you will be",
+    "Hotel check-in and check-out marks",
+    "Travel itinerary import from an .ics file",
+    "Google Tasks, with unfinished tasks kept on today",
+    "Works offline"
+  ]
+}
+</script>
+<style>
+@font-face { font-family: Inter; src: url(/assets/fonts/font-5.ttf); font-weight: 400; font-display: swap; }
+@font-face { font-family: Inter; src: url(/assets/fonts/font-7.ttf); font-weight: 600; font-display: swap; }
+@font-face { font-family: Playfair; src: url(/assets/fonts/font-12.ttf); font-display: swap; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font: 16px/1.55 Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; color: #1f1f1f; background: #f6f5f1; }
+a { color: inherit; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 22px; }
+header.bar { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 600; text-decoration: none; }
+.logo img { width: 30px; height: 30px; }
+.bar a.open { font-size: 15px; font-weight: 600; text-decoration: none; border-bottom: 2px solid #1f1f1f; }
+.hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 44px; align-items: center; padding: 26px 0 40px; }
+h1 { font-family: Playfair, Georgia, serif; font-weight: 400; font-size: clamp(36px, 6vw, 60px); line-height: 1.04; letter-spacing: -.01em; margin: 0 0 18px; }
+.lead { font-size: 18px; color: #3c3c3c; margin: 0 0 24px; max-width: 34em; }
+.ctas { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.btn { display: inline-block; font: inherit; font-weight: 600; font-size: 16px; padding: 13px 22px; border-radius: 999px; text-decoration: none; cursor: pointer; border: 1.5px solid #1f1f1f; background: #1f1f1f; color: #fff; }
+.btn.alt { background: transparent; color: #1f1f1f; }
+.btn[hidden] { display: none; }
+.small { font-size: 14px; color: #5f6368; margin: 12px 0 0; }
+/* The diary page in the hero: a travel day drawn the way the app shows it. */
+.page { background: #fff; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 18px 40px -18px rgba(0,0,0,.28); padding: 20px 20px 22px; transform: rotate(1.2deg); position: relative; }
+.page::before { content: ''; position: absolute; inset: 0 auto 0 52px; border-left: 1px solid #e7e3da; }
+.page .day { display: flex; justify-content: space-between; align-items: baseline; padding-left: 44px; margin-bottom: 10px; }
+.page .day b { font-family: Playfair, Georgia, serif; font-weight: 400; font-size: 24px; }
+.page .day span { font-size: 13px; color: #5f6368; }
+.slot { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; padding: 6px 0; border-top: 1px solid #f0ede6; }
+.slot time { font-size: 13px; color: #5f6368; padding-top: 3px; text-align: right; }
+.ev { border-radius: 6px; padding: 7px 10px; font-size: 14px; line-height: 1.35; }
+.ev b { display: block; font-weight: 600; }
+.ev.dark { background: #1f1f1f; color: #fff; }
+.ev.line { border: 1.5px solid #1f1f1f; }
+.ev.dash { border: 1.5px dashed #1f1f1f; }
+.ev small { color: inherit; opacity: .75; font-size: 12.5px; }
+section { padding: 34px 0; border-top: 1px solid #e3dfd5; }
+h2 { font-family: Playfair, Georgia, serif; font-weight: 400; font-size: clamp(26px, 3.6vw, 34px); line-height: 1.15; margin: 0 0 18px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.card { background: #fff; border-radius: 12px; padding: 16px 18px; }
+.card h3 { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
+.card p { margin: 0; font-size: 15px; color: #3c3c3c; }
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; counter-reset: s; list-style: none; padding: 0; margin: 0; }
+.steps li { counter-increment: s; font-size: 15px; color: #3c3c3c; }
+.steps li::before { content: counter(s); display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #1f1f1f; color: #fff; font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+.steps b { display: block; color: #1f1f1f; }
+details { background: #fff; border-radius: 12px; padding: 14px 18px; margin-top: 14px; }
+summary { cursor: pointer; font-weight: 600; }
+details h3 { font-size: 15px; margin: 16px 0 4px; }
+details p, details li { font-size: 14.5px; color: #3c3c3c; }
+details ul { padding-left: 20px; margin: 4px 0; }
+footer { padding: 24px 0 40px; font-size: 14px; color: #5f6368; border-top: 1px solid #e3dfd5; }
+footer a { color: #1f1f1f; }
+@media (max-width: 780px) {
+  .hero { grid-template-columns: 1fr; gap: 28px; padding-top: 10px; }
+  .page { transform: none; }
+  .grid, .steps { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 480px) {
+  .grid, .steps { grid-template-columns: 1fr; }
+  .lead { font-size: 17px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="bar">
+  <a class="logo" href="/"><img src="/icon.svg" alt="" width="30" height="30"> Paper Calendar</a>
+  <a class="open" href="/app/">Open the app</a>
+</header>
+
 <main>
-<div id="savedStatus" role="status"></div><div id="banner" role="status"></div>
-<section class="calendar" aria-label="Calendar"><div id="days" class="days"></div></section><p class="tiny-link"><button type="button" id="helpOpen" class="linkish">Help</button></p>
-</main></div>
+<div class="hero">
+  <div>
+    <h1>Every event at the local time where it happens.</h1>
+    <p class="lead">Paper Calendar is for scheduling at a place where you’re not yet, but will be. It reads your Google Calendar and shows each flight, hotel and meeting on the clock of its own place, the way you’d write it in a paper diary. Your phone’s time zone doesn’t move anything.</p>
+    <div class="ctas">
+      <a class="btn" href="/app/">Open Paper Calendar</a>
+      <button class="btn alt" id="install" hidden>Install the app</button>
+    </div>
+    <p class="small" id="installNote">Free, and works with Google Calendar. To install it, open the app, then choose “Add to Home screen” or “Install app” in your browser’s menu (on iPhone: Share, then “Add to Home Screen”).</p>
+  </div>
 
-<dialog id="event" autofocus><form id="eventForm"><div class="dialogHead"><h2>Add an event</h2><button type="button" class="close" aria-label="Close"><img class="control-icon" src="./assets/calendar/icons/close.svg" alt=""></button></div><label class="event-title"><input aria-label="Event title" placeholder="Add title" name="title" required maxlength="160"></label><label class="check allday"><input type="checkbox" name="allDay"> All day</label><div class="formGrid"><label>Starts<input name="date" type="date" required></label><label class="timeField">Time<input name="start" type="time" value="09:00"></label></div><div class="formGrid"><label>Ends<input name="endDate" type="date"></label><label class="timeField">Time<input name="end" type="time" value="10:00"></label></div><label class="timeField">Where is the event?<input name="eventPlace" placeholder="City, e.g. Sydney, Australia" autocomplete="off"></label><small class="timeField place-note" data-for="eventPlace"></small><label class="timeField">Ends somewhere else? (flights)<input name="endPlace" placeholder="Arrival city, if different" autocomplete="off"></label><small class="timeField place-note" data-for="endPlace"></small><label id="saveTargetLabel" hidden>Save to <select id="saveTarget"></select></label><p class="error" data-error role="alert"></p><p class="sub trip-link"><button type="button" id="tripFromEvent" class="linkish">Or add flights and hotels from a travel itinerary</button></p><div class="inline"><button class="primary" id="saveEvent">Save</button><button type="button" id="toGoogle">Open in Google Calendar</button></div></form></dialog>
+  <div class="page" aria-label="Example: a travel day in Paper Calendar">
+    <div class="day"><b>Thu 10 Dec</b><span>Quito → Baltra</span></div>
+    <div class="slot"><time>07:00</time><div class="ev line"><b>Breakfast</b><small>Quito time</small></div></div>
+    <div class="slot"><time>09:00</time><div class="ev dark"><b>Flight AV1638: Quito to Baltra</b><small>09:00–11:00 · lands 11:00 Galápagos time</small></div></div>
+    <div class="slot"><time>13:00</time><div class="ev line"><b>Video call with Sydney</b><small>13:00 Baltra time · after you land</small></div></div>
+    <div class="slot"><time>15:00</time><div class="ev dash"><b>Check-in ~15:00</b><small>Angermeyer Waterfront Inn</small></div></div>
+  </div>
+</div>
 
-<dialog id="sync" autofocus><div class="dialogHead"><h2>Google Calendar</h2><button type="button" class="close" aria-label="Close"><img class="control-icon" src="./assets/calendar/icons/close.svg" alt=""></button></div><p>Connect once and Paper Calendar stays connected on this device. It shows your Google calendars, including shared ones, at the local time where each event takes place, and saves, moves and deletes events in Google for you.</p><div id="syncState" role="status">Not connected.</div><div class="inline"><button id="connect" class="primary">Connect Google</button><button id="refresh" disabled>Force sync</button><button id="disconnect" disabled>Disconnect</button></div><div class="inline"><button id="tripOpen" type="button">Add travel itinerary</button></div><div id="calendars"></div><p class="sub"><a href="./privacy.html">Privacy policy</a></p></dialog>
-<dialog id="detail" autofocus><div class="dialogHead"><h2 id="detailTitle"></h2><button type="button" class="close" aria-label="Close"><img class="control-icon" src="./assets/calendar/icons/close.svg" alt=""></button></div><p id="detailTime"></p><div id="detailJoin" class="join" hidden></div><a id="detailMap" class="map-link" target="_blank" rel="noopener noreferrer" hidden></a><p id="detailDesc" class="desc" hidden></p><div id="detailActions" class="inline"></div></dialog>
-<dialog id="trip" autofocus><div class="dialogHead"><h2>Add a travel itinerary</h2><button type="button" class="close" aria-label="Close"><img class="control-icon" src="./assets/calendar/icons/close.svg" alt=""></button></div>
-<ol class="steps"><li>Copy this prompt. <button type="button" id="copyPrompt" class="primary">Copy prompt</button></li>
-<li>Open your AI chat (ChatGPT, Claude or Gemini). Paste the prompt and attach the itinerary: the PDF, a screenshot or the email text.</li>
-<li>Download the .ics file it makes. If it gives you text instead, copy all of it.</li>
-<li>Choose the file here, or paste the text.</li></ol>
-<details class="prompt"><summary>Show the prompt</summary><pre id="promptText"></pre></details>
-<div class="inline"><label class="filebtn">Choose .ics file<input type="file" id="icsFile" accept=".ics,text/calendar"></label></div>
-<textarea id="icsText" rows="3" placeholder="…or paste the .ics text here" aria-label="Paste .ics text"></textarea>
-<p class="error" data-error role="alert"></p>
-<div id="tripList"></div>
-<label id="tripCalLabel" hidden>Save to<select id="tripCal"></select></label>
-<div class="inline"><button type="button" id="tripSave" class="primary" hidden>Save</button></div>
-</dialog>
-<dialog id="help" autofocus><div class="dialogHead"><h2>Help</h2><button type="button" class="close" aria-label="Close"><img class="control-icon" src="./assets/calendar/icons/close.svg" alt=""></button></div>
-<p>Paper Calendar is for scheduling at a place where you’re not yet, but will be. It shows every event at the local time of the place where it happens, like a paper diary. Video calls and events with no place show on the clock of where you’ll be when they start: the place of your last event or hotel check-in before them, or where your flight lands. Under each date you’ll see which clocks that day is on, and a ? marks an event whose place couldn’t be read.</p>
-<ul class="help-menu">
-<li><button type="button" id="helpGoogle">Connect Google Calendar</button><span>Show, add, move and delete your Google events.</span></li>
-<li><button type="button" id="helpTrip">Add a travel itinerary</button><span>Turn an itinerary from your travel agent into calendar events.</span></li>
-<li><a class="help-link" href="./about.html">About Paper Calendar</a><span>What the app does and how it uses your Google data.</span></li>
-<li><a class="help-link" href="./whitepaper.html">White paper</a><span>Why the app exists and how it decides each event’s time.</span></li>
-<li><a class="help-link" href="./privacy.html">Privacy policy</a><span>What the app stores and how to remove it.</span></li>
-<li><a class="help-link" href="mailto:maxwell.comms@gmail.com?subject=Paper%20Calendar">Contact: maxwell.comms@gmail.com</a><span>Questions, problems or suggestions.</span></li>
-</ul>
-</dialog>
-<datalist id="zones"></datalist>
+<section aria-labelledby="what">
+  <h2 id="what">What it does</h2>
+  <div class="grid">
+    <div class="card"><h3>Flights on ticket time</h3><p>A flight leaves at the time on the ticket and lands at the local arrival time, even when it lands before it took off on the clock.</p></div>
+    <div class="card"><h3>Calls where you’ll be</h3><p>Video calls go on the clock of where you’ll be when they start, worked out from your flights, hotels and other events.</p></div>
+    <div class="card"><h3>Nothing hidden</h3><p>Each day names the clocks it’s on, every event says where its time came from, and a ? marks any place it had to guess.</p></div>
+    <div class="card"><h3>Hotels and car hire</h3><p>Check-in and check-out marks from your booking notes, or the usual hotel times when none are given.</p></div>
+    <div class="card"><h3>Itineraries in one go</h3><p>Turn a travel agent’s itinerary into calendar events with a ready-made AI prompt, with duplicates caught before saving.</p></div>
+    <div class="card"><h3>Tasks and offline</h3><p>Google Tasks stay on today until done, and half a year of events is saved on your phone for when there’s no signal.</p></div>
+  </div>
+</section>
+
+<section aria-labelledby="how">
+  <h2 id="how">How it works</h2>
+  <ol class="steps">
+    <li><b>Connect Google</b>Sign in once with your Google account. You stay connected on that device.</li>
+    <li><b>See local times</b>Your calendars appear by day or week, each event on the clock of its own place.</li>
+    <li><b>Plan and change</b>Add, edit and move events in the app; every change saves to your Google Calendar.</li>
+  </ol>
+</section>
+
+<section aria-labelledby="privacy">
+  <h2 id="privacy">Privacy</h2>
+  <p>Paper Calendar uses your Google data only to show your calendar and tasks and to make the changes you make in the app. Your events and tasks go directly between Google and your device; our server only handles sign-in. Nothing is sold, shared or used for advertising.</p>
+  <details id="privacy-policy">
+    <summary>Full privacy policy</summary>
+    <p>Paper Calendar, papercalendar.win. Last updated 13 December 2026.</p>
+    <h3>Who runs it</h3>
+    <p>Paper Calendar is run by Ian Maxwell. Contact: <a href="mailto:maxwell.comms@gmail.com">maxwell.comms@gmail.com</a>.</p>
+    <h3>If you don’t connect Google</h3>
+    <p>The app shows nothing of yours and sends nothing to us. Events are saved to your Google Calendar, so you need to connect Google to add them.</p>
+    <h3>If you connect Google Calendar</h3>
+    <p>When you choose Connect Google, Google asks you to allow Paper Calendar to:</p>
+    <ul>
+      <li>see your email address, so the app can show which account is connected;</li>
+      <li>see the list of your calendars;</li>
+      <li>see, create, change and delete events on your calendars;</li>
+      <li>see your Google Tasks and mark them done or not done.</li>
+    </ul>
+    <p>The app uses this access only to do what you ask in the app: show your events and tasks, save, move, edit or delete events when you do so, and mark a task done when you tick it.</p>
+    <h3>What we store</h3>
+    <ul>
+      <li>On our server (a Cloudflare Worker and Cloudflare D1 database): your Google account ID, your email address, and the login tokens Google issues to the app. The tokens are encrypted before they are stored. A random session ID, kept in a secure cookie on your device, links your browser to this record. We also keep a short log of sign-in outcomes (connected, refused or lost), with your Google account ID and the time, for 90 days, so a dropped connection can be explained. It contains no calendar data.</li>
+      <li>On your device only: the calendars you chose to show and copies of your events and tasks from 8 weeks back to 26 weeks ahead, so the app works offline. Your event details are not stored on our server.</li>
+    </ul>
+    <h3>What we don’t do</h3>
+    <ul>
+      <li>We don’t sell, rent or share your information or your calendar data with anyone.</li>
+      <li>We don’t use your calendar data for advertising, profiling or training AI models.</li>
+      <li>No person reads your calendar data. Your events and tasks go directly between Google and your device; our server only handles sign-in.</li>
+    </ul>
+    <p>Paper Calendar’s use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+    <h3>Visit statistics</h3>
+    <p>The site uses Cloudflare Web Analytics to count page visits. It does not use cookies and does not track you across sites.</p>
+    <h3>Removing your data</h3>
+    <ul>
+      <li>In the app, open the Google panel and choose Disconnect. This cancels the app’s access at Google and deletes your record and tokens from our server.</li>
+      <li>You can also remove access at any time from your Google account at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. The app then deletes your record the next time it tries to use it.</li>
+      <li>To remove the copies on your device, clear this site’s data in your browser settings.</li>
+    </ul>
+    <p>Disconnecting doesn’t change anything in your Google Calendar.</p>
+    <h3>Security</h3>
+    <p>All traffic uses HTTPS. Login tokens are encrypted at rest, and the session cookie is HttpOnly and Secure.</p>
+    <h3>Changes</h3>
+    <p>If this policy changes, the date at the top of this policy will change too.</p>
+  </details>
+</section>
+</main>
+
+<footer>
+  © 2026 Ian Maxwell · <a href="mailto:maxwell.comms@gmail.com">maxwell.comms@gmail.com</a> · <a href="#privacy-policy">Privacy policy</a> · <a href="/app/">Open the app</a>
+</footer>
+</div>
+<script>
+let prompt = null;
+addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  prompt = e;
+  document.getElementById('install').hidden = false;
+  document.getElementById('installNote').textContent = 'Free, and works with Google Calendar.';
+});
+document.getElementById('install').onclick = async () => {
+  if (!prompt) return;
+  prompt.prompt();
+  await prompt.userChoice;
+  prompt = null;
+  document.getElementById('install').hidden = true;
+};
+// A link to the privacy policy opens it.
+function openPolicy() { if (location.hash === '#privacy-policy' || location.hash === '#privacy') document.getElementById('privacy-policy').open = true; }
+addEventListener('hashchange', openPolicy); openPolicy();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+</script>
 <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "318589241fe44265bc02ce779039217b"}'></script><!-- End Cloudflare Web Analytics -->
-</body></html>
+</body>
+</html>

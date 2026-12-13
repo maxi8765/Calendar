@@ -1,7 +1,7 @@
 import asyncio
 from playwright.async_api import async_playwright
 import os
-BASE=os.environ.get('BASE','http://localhost:8766/')
+BASE=os.environ.get('BASE','http://localhost:8766/app/')
 CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')
 cal={'items':[{'id':'nic','summary':'Ian & Nic','primary':True,'accessRole':'owner','selected':True,'timeZone':'Australia/Sydney'}]}
 ev={'items':[{'id':'a','iCalUID':'a','status':'confirmed','summary':'Lunch','location':'Quito, Ecuador','start':{'dateTime':'2026-12-14T12:00:00-05:00'},'end':{'dateTime':'2026-12-14T13:00:00-05:00'}}]}

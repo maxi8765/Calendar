@@ -167,7 +167,7 @@ export async function openTrip() {
   tripD.showModal();
   if (!$('#promptText').textContent) {
     try {
-      const r = await fetch('./itinerary-prompt.txt', {
+      const r = await fetch('/itinerary-prompt.txt', {
         cache: 'no-cache',
       });
       if (!r.ok) throw 0;

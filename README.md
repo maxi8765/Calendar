@@ -6,7 +6,8 @@ A buildless web app (installable on phones) for scheduling at a place where you'
 
 | File | What it does |
 | --- | --- |
-| index.html, style.css | The page and its look |
+| index.html | The homepage at papercalendar.win: what the app does, install, and the privacy policy. robots.txt and sitemap.xml point search engines at it |
+| app/index.html, style.css | The app itself, at /app/ (kept out of search results) |
 | app.mjs | Start-up: loads the calendar, help menu, install button |
 | core.mjs | Time zone logic with no DOM: reading Google events, choosing each event's zone, flights, stays, places, .ics parsing. Tested by test.mjs |
 | src/dom.mjs | Small DOM helpers |

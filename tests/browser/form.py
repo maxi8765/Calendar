@@ -2,7 +2,7 @@
 import asyncio
 from playwright.async_api import async_playwright
 import os
-BASE=os.environ.get('BASE','http://localhost:8766/')
+BASE=os.environ.get('BASE','http://localhost:8766/app/')
 CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')
 cal={'items':[{'id':'nic','summary':'Ian & Nic','primary':True,'accessRole':'owner','selected':True,'timeZone':'Australia/Sydney'}]}
 ev={'items':[{'id':'d','iCalUID':'d','status':'confirmed','summary':'Dinner','location':'Quito, Ecuador','start':{'dateTime':'2026-12-12T19:00:00-05:00'},'end':{'dateTime':'2026-12-12T21:00:00-05:00'}}]}
@@ -13,6 +13,7 @@ async def main():
     await ctx.route('**/auth/token',lambda r:r.fulfill(json={'access_token':'AT','expires_in':3000,'email':'ian@x','write':True}))
     await ctx.route('https://www.googleapis.com/**',lambda r:r.fulfill(json=cal if 'calendarList' in r.request.url else ev));await ctx.route('**cloudflareinsights**',lambda r:r.abort())
     pg=await ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+    await pg.add_init_script("sessionStorage.setItem('pc-focus','2026-12-12')")
     await pg.goto(BASE);await pg.wait_for_timeout(2500)
     await pg.click('#newEvent');await pg.wait_for_timeout(300)
     new=await pg.eval_on_selector_all('#eventForm .inline button:not([hidden])',"n=>n.map(x=>x.textContent)")

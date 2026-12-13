@@ -140,7 +140,7 @@ async function callback(req, env, url) {
     new Response(null, {
       status: 302,
       headers: {
-        Location: '/?google=' + encodeURIComponent(msg),
+        Location: '/app/?google=' + encodeURIComponent(msg),
         'Set-Cookie': setCookie(FLOW_COOKIE, '', 0, '/auth/'),
         'Cache-Control': 'no-store',
       },
@@ -185,7 +185,7 @@ async function callback(req, env, url) {
   await env.DB.prepare('INSERT INTO sessions (id_hash, sub, created, last_seen) VALUES (?, ?, ?, ?)')
     .bind(await sha256(id), claims.sub, now, now)
     .run();
-  const headers = new Headers({ Location: '/?google=connected', 'Cache-Control': 'no-store' });
+  const headers = new Headers({ Location: '/app/?google=connected', 'Cache-Control': 'no-store' });
   headers.append('Set-Cookie', setCookie(SESSION_COOKIE, id, SESSION_DAYS * 86400));
   headers.append('Set-Cookie', setCookie(FLOW_COOKIE, '', 0, '/auth/'));
   return new Response(null, { status: 302, headers });

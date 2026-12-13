@@ -177,11 +177,11 @@ export function renderMini(shown) {
   const head = el('div', 'mini-head');
   head.append(
     el('span', 'mini-title', monthFmt.format(new Date(first + 'T12:00Z'))),
-    iconButton('./assets/calendar/icons/chevron-back.svg', 'Previous month', () => {
+    iconButton('/assets/calendar/icons/chevron-back.svg', 'Previous month', () => {
       rt.miniMonth = add(first, -1).slice(0, 7);
       renderMini(shown);
     }),
-    iconButton('./assets/calendar/icons/chevron-forward.svg', 'Next month', () => {
+    iconButton('/assets/calendar/icons/chevron-forward.svg', 'Next month', () => {
       rt.miniMonth = add(first, 31).slice(0, 7);
       renderMini(shown);
     }),
