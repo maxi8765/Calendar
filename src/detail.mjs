@@ -207,12 +207,6 @@ export function detail(e, d) {
         openEvent(d, hm(e.a ?? 540), hm(Math.min(e.b ?? 600, 1439)), e);
       }),
       button('Delete', () => {
-        if (
-          !confirm(
-            e.replaces ? 'Delete this copy? The Google event will show again.' : 'Delete this local event?',
-          )
-        )
-          return;
         state.events = state.events.filter(x => x.id !== e.id);
         if (e.replaces) state.hiddenGoogle = (state.hiddenGoogle || []).filter(x => x !== e.replaces);
         persist();
@@ -242,14 +236,9 @@ export function detail(e, d) {
           }),
         );
       a.append(
-        button('Delete', async () => {
-          if (!confirm('Delete this event from Google Calendar?')) return;
-          try {
-            await deleteGoogle(e);
-            $('#detail').close();
-          } catch (x) {
-            $('#detailTime').textContent = x.message;
-          }
+        button('Delete', () => {
+          $('#detail').close();
+          deleteGoogle(e);
         }),
       );
     }

@@ -81,26 +81,51 @@ export async function updateGoogle(e, data) {
     throw x;
   }
 }
-export async function deleteGoogle(e) {
-  if (!canWrite()) throw Error('Connect Google in the Google panel to delete Google events.');
-  const cal = state.calendars.find(c => c.id === e.calendar);
-  const r = await gcall('calendars/' + encodeURIComponent(cal.id) + '/events/' + encodeURIComponent(e.gid), {
-    method: 'DELETE',
-  });
-  if (r.status === 401) {
-    rt.token = '';
-    rt.expires = 0;
-  }
-  if (!r.ok && r.status !== 410)
-    throw await calendarError(
-      r,
-      'Delete event',
-      r.status === 401 ? 'Reconnect to Google and try again.' : '',
-    );
-  cacheRows(rows => rows.filter(x => x.id !== e.id));
+// Delete straight away: the event disappears now and Google is told in the background. Without a
+// connection the delete is kept on this device and sent when the app can reach Google again.
+export function deleteGoogle(e) {
+  state.pendingDeletes = [
+    ...(state.pendingDeletes || []).filter(x => x.id !== e.id),
+    { id: e.id, gid: e.gid, calendar: e.calendar },
+  ];
   persist();
   render();
-  flash('Deleted from ' + cal.name + '.');
+  sendDeletes();
+}
+let sendingDeletes = false;
+export async function sendDeletes() {
+  if (sendingDeletes || !(state.pendingDeletes || []).length) return;
+  sendingDeletes = true;
+  try {
+    for (const d of [...state.pendingDeletes]) {
+      let r;
+      try {
+        r = await gcall('calendars/' + encodeURIComponent(d.calendar) + '/events/' + encodeURIComponent(d.gid), {
+          method: 'DELETE',
+        });
+      } catch {
+        retryLater();
+        return;
+      }
+      if (r.status === 401) {
+        rt.token = '';
+        rt.expires = 0;
+        retryLater();
+        return;
+      }
+      if (r.status >= 500 || r.status === 429) {
+        retryLater();
+        return;
+      }
+      state.pendingDeletes = state.pendingDeletes.filter(x => x.id !== d.id);
+      if (r.ok || r.status === 404 || r.status === 410) cacheRows(rows => rows.filter(x => x.id !== d.id));
+      else flash('Google wouldn’t delete that event, so it’s back.');
+      persist();
+      render();
+    }
+  } finally {
+    sendingDeletes = false;
+  }
 }
 // Dragging: drag on empty space to create, drag an event to move it, drag its bottom edge to resize.
 // With touch, hold still for a moment first so normal scrolling still works.
@@ -202,6 +227,7 @@ export async function retryNow() {
   if (document.hidden) return;
   rt.retryDelay = Math.min(rt.retryDelay * 2, 300000);
   needRetry = false;
+  sendDeletes();
   if (!rt.session.connected) {
     if (await getToken()) {
       if (!state.calendars.length) await loadCalendars();
@@ -574,6 +600,7 @@ export async function syncWeek() {
     render();
     return;
   }
+  sendDeletes();
   const keep = rt.monday,
     epoch = rt.syncEpoch,
     ids = [...state.selected];

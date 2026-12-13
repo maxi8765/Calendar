@@ -330,7 +330,7 @@ export function render() {
           endDate: add(today, 1),
         }))
       : [];
-  const hidden = new Set(state.hiddenGoogle || []);
+  const hidden = new Set([...(state.hiddenGoogle || []), ...(state.pendingDeletes || []).map(x => x.id)]);
   const rows0 = [...state.events, ...(cached?.events || []).filter(r => !hidden.has(r.id)), ...carried];
   // Stays with check-in or check-out times get a small mark at that local time, like a diary note.
   // No mark when that day already has your own event for it ("Hotel check-in: Angermeyer Waterfront Inn").
