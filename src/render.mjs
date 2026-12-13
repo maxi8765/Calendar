@@ -113,7 +113,7 @@ export function whereAt(rows, t, d) {
       const start = at(inDate, oneDay ? '00:00' : e.stay?.in?.time || '15:00', z),
         end = oneDay ? at(add(outDate, 1), '00:00', z) : at(outDate, e.stay?.out?.time || '11:00', z);
       if (end > start) signals.push({ start, end, z, stay: true, name: e.zName, title: clean(e.title) });
-    } else if (e.z && Number.isFinite(e.start) && validZone(e.z))
+    } else if (e.z && !e.zoneGuess && Number.isFinite(e.start) && validZone(e.z))
       signals.push({
         start: e.start,
         end: e.end,
@@ -140,8 +140,14 @@ export function whereAt(rows, t, d) {
   }
   const stay = signals.filter(g => g.stay && g.start <= t && t < g.end).sort((x, y) => y.start - x.start)[0];
   if (stay) return staying(stay);
-  if (!prev && next && next.start - t < 86400000)
+  if (next && next.start - t < 86400000)
     return { z: next.z, name: next.name, why: 'your next event after it is ' + next.title };
+  // Nothing close by: you're still wherever your last event left you.
+  if (prev && !prev.stay) {
+    if (prev.arr?.z && t >= prev.end)
+      return { z: prev.arr.z, name: prev.arr.name, why: 'you’ll have landed (' + prev.title + ')' };
+    return { z: prev.z, name: prev.name, why: 'your last event before it is ' + prev.title };
+  }
   const z = dayZone(rows, d);
   return {
     z,

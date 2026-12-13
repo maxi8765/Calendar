@@ -162,6 +162,21 @@ export function detail(e, d) {
     box.hidden = !box.childElementCount;
   }
   {
+    // Everyone on the invitation, with their reply, so you can see who's coming.
+    const box = $('#detailPeople'),
+      list = e.people || [];
+    box.replaceChildren(
+      ...list.map(p => {
+        const li = el('li', '', p.me ? p.n + ' (you)' : p.n);
+        const note = [p.o ? 'organiser' : '', p.opt ? 'optional' : '', p.r].filter(Boolean).join(' · ');
+        if (note) li.append(el('span', 'people-note', ' · ' + note));
+        if (p.m) li.title = p.m;
+        return li;
+      }),
+    );
+    box.hidden = !list.length;
+  }
+  {
     const m = $('#detailMap');
     const where = e.loc && !/https?:\/\/|zoom\.us|meet\.google|teams\.microsoft/i.test(e.loc) ? e.loc : '';
     m.hidden = !where;

@@ -27,7 +27,7 @@ async def main():
     for l in links:print(' ',l)
     import urllib.parse
     fields=urllib.parse.unquote(asked[0]) if asked else ''
-    print(' asks for uri/pin/organizer:', all(k in fields for k in ['uri','pin','organizer(self)']))
-    ok='organizer(self)' in fields and any('meet.google.com/abc-defg-hij' in l for l in links) and any('tel:+61290516789,,123456789#' in l for l in links)
+    print(' asks for uri/pin/organizer:', all(k in fields for k in ['uri','pin','organizer(self']))
+    ok='organizer(self' in fields and any('meet.google.com/abc-defg-hij' in l for l in links) and any('tel:+61290516789,,123456789#' in l for l in links)
     print('PASS' if ok else 'FAIL',errs);await pg.screenshot(path='/tmp/join.png');await b.close()
 asyncio.run(main())

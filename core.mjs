@@ -385,6 +385,22 @@ export function joinInfo(e) {
   if (video || ph) join.name = e.conferenceData?.conferenceSolution?.name || 'Google Meet';
   return Object.keys(join).length ? { join } : {};
 }
+// Everyone invited, organiser first, with their reply. Meeting rooms are left out.
+const REPLY = { accepted: 'going', declined: 'not going', tentative: 'maybe', needsAction: 'no reply' };
+function people(e) {
+  const list = (e.attendees || [])
+    .filter(p => !p.resource && (p.email || p.displayName))
+    .map(p => ({
+      n: p.displayName || p.email,
+      ...(p.displayName && p.email ? { m: p.email } : {}),
+      r: REPLY[p.responseStatus] || '',
+      ...(p.organizer ? { o: 1 } : {}),
+      ...(p.self ? { me: 1 } : {}),
+      ...(p.optional ? { opt: 1 } : {}),
+    }))
+    .sort((a, b) => (b.o || 0) - (a.o || 0));
+  return list.length ? { people: list } : {};
+}
 export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
   if (e.status === 'cancelled' || e.attendees?.some(a => a.self && a.responseStatus === 'declined'))
     return null;
@@ -404,6 +420,7 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
     calendar: cal,
     primary,
     ...joinInfo(e),
+    ...people(e),
   };
   if (e.start?.date && e.end?.date) {
     const pout = {},
@@ -457,6 +474,7 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
     !saved &&
     (!!e.hangoutLink ||
       !!e.conferenceData?.entryPoints?.length ||
+      (!loc && /\b(call|calls|zoom|skype|webex|facetime|whatsapp|video|phone|dial[- ]in|webinar)\b/i.test(e.summary || '')) ||
       /https?:\/\/|zoom\.us|teams\.microsoft|meet\.google|webex|^(zoom|teams|google meet|meet|skype|online|virtual|video call|phone|call)\b/i.test(
         loc,
       ));

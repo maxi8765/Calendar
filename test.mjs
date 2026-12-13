@@ -284,3 +284,16 @@ test('an event with no place and no call link stays on the time Google holds',()
  const c=googleEvent({id:'c',summary:'Catch up',hangoutLink:'https://meet.google.com/x',start:{dateTime:'2026-12-21T10:30:00+10:00',timeZone:'Australia/Brisbane'},end:{dateTime:'2026-12-21T11:00:00+10:00',timeZone:'Australia/Brisbane'}},'primary',true,'Australia/Brisbane');
  assert.ok(c.floating);
 });
+test('everyone invited comes over, organiser first, rooms left out',()=>{
+ const e=googleEvent({id:'p',summary:'Meet',start:{dateTime:'2026-12-21T10:30:00+10:00',timeZone:'Australia/Brisbane'},end:{dateTime:'2026-12-21T12:00:00+10:00'},attendees:[{email:'philip@onetime.sport',responseStatus:'needsAction'},{email:'maxwell.ian@gmail.com',self:true,organizer:true,responseStatus:'accepted'},{email:'room@resource.calendar.google.com',resource:true}]},'primary',true,'Australia/Brisbane');
+ assert.deepEqual(e.people.map(p=>[p.n,p.r]),[['maxwell.ian@gmail.com','going'],['philip@onetime.sport','no reply']]);
+ assert.ok(e.people[0].o&&e.people[0].me);
+});
+test('call wording in the title makes a call; a meeting with a place or none does not',()=>{
+ const t=(summary,location)=>googleEvent({id:'x',summary,location,start:{dateTime:'2026-12-21T10:30:00+10:00',timeZone:'Australia/Brisbane'},end:{dateTime:'2026-12-21T11:00:00+10:00'}},'primary',true,'Australia/Brisbane');
+ assert.ok(t('Call with Phil').floating);
+ assert.ok(t('Zoom: board').floating);
+ assert.ok(!t('Meet at Northgate (proposed)').floating);
+ assert.ok(!t('Call in at the bank','Queen St, Brisbane').floating);
+ assert.ok(t('Board','https://zoom.us/j/1').floating);
+});
