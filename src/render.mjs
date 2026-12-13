@@ -91,14 +91,15 @@ export function dayZoneLabel(rows, d) {
 // Signals are in-person timed events (a flight moves you to its arrival place once it lands) and
 // all-day stays with a place (a hotel puts you in its town from check-in to check-out, ~15:00 to ~11:00
 // unless the booking gives times). The latest signal that started before the call wins. A timed event
-// more than a day old is stale, but a stay counts for as long as it lasts. With nothing before the call,
-// the next event's place is used; with nothing near at all, the day's own events decide.
-export function zoneAt(rows, t, d) {
-  return whereAt(rows, t, d).z;
+// more than a day old is stale, but a stay counts for as long as it lasts. Then the next event within a
+// day, then wherever your last event left you, then the day's own events. With nothing at all, the call
+// stays on the clock it was entered in. The answer depends only on the call, never on which day is drawn.
+export function zoneAt(rows, t, d, home) {
+  return whereAt(rows, t, d, home).z;
 }
 // The same, with the place's name and the reason, so the app can show the user what it assumed.
 const clean = s => (s || '').replace(/^(Stay(\s+at|:)|Hotel:|Car hire:?|Car rental:?)\s*/i, '').trim();
-export function whereAt(rows, t, d) {
+export function whereAt(rows, t, d, home) {
   const signals = [];
   for (const e of rows) {
     if (e.floating || e.task) continue;
@@ -148,16 +149,13 @@ export function whereAt(rows, t, d) {
       return { z: prev.arr.z, name: prev.arr.name, why: 'you’ll have landed (' + prev.title + ')' };
     return { z: prev.z, name: prev.name, why: 'your last event before it is ' + prev.title };
   }
-  const z = dayZone(rows, d);
-  return {
-    z,
-    why:
-      z === deviceZone()
-        ? 'nothing nearby in your calendar, so this phone’s time zone'
-        : 'your other events that day',
-  };
+  const z = dayZone(rows, d, '');
+  if (z) return { z, why: 'your other events that day' };
+  if (home && validZone(home))
+    return { z: home, why: 'nothing in your calendar says where you’ll be, so the time it was entered in' };
+  return { z: deviceZone(), why: 'nothing in your calendar says where you’ll be, so this phone’s time zone' };
 }
-export function dayZone(rows, d) {
+export function dayZone(rows, d, none = deviceZone()) {
   const n = {};
   const count = z => {
     if (z && validZone(z)) n[z] = (n[z] || 0) + 1;
@@ -168,7 +166,7 @@ export function dayZone(rows, d) {
       if (d >= e.date && d < (e.endDate || add(e.date, 1))) count(e.placeZ || (e.date === d ? e.z : ''));
     } else if (e.z && view(e, d, 'UTC')) count(e.z);
   }
-  return Object.entries(n).sort((x, y) => y[1] - x[1])[0]?.[0] || deviceZone();
+  return Object.entries(n).sort((x, y) => y[1] - x[1])[0]?.[0] || none;
 }
 export const nowMinutes = () => min(parts(Date.now(), deviceZone()).time);
 export const monthFmt = new Intl.DateTimeFormat('en-AU', {
@@ -428,6 +426,29 @@ export function render() {
       });
     }
   }
+  // A call's clock is worked out once, from every saved week, so a flight home last week still counts
+  // and the call lands on the same day whichever day is being drawn.
+  const everything = () => {
+    const seen = new Set(),
+      all = [];
+    for (const w of Object.values(state.cache || {}))
+      for (const e of w.events || [])
+        if (!seen.has(e.id) && !hidden.has(e.id)) {
+          seen.add(e.id);
+          all.push(e);
+        }
+    return [...state.events, ...all];
+  };
+  let allRows = null;
+  const whereMemo = new Map();
+  const callWhere = e => {
+    if (!whereMemo.has(e.id)) {
+      allRows ||= everything();
+      const home = e.z || '';
+      whereMemo.set(e.id, whereAt(allRows, e.start, home ? parts(e.start, home).date : now(), home));
+    }
+    return whereMemo.get(e.id);
+  };
   const rows = [...rows0, ...marks];
   const headings = el('div', 'week-head'),
     allDay = el('div', 'all-day'),
@@ -489,7 +510,7 @@ export function render() {
           const where = e.floating
             ? e.callZ
               ? { z: e.callZ, why: 'you set this call in that time zone' }
-              : whereAt(rows, e.start, d)
+              : callWhere(e)
             : null;
           const v = e.floating
             ? view(
