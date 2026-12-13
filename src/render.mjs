@@ -105,7 +105,8 @@ export function whereAt(rows, t, d) {
     if (e.date) {
       const z = e.placeZ;
       if (!z || !validZone(z) || e.mark) continue;
-      const last = add(e.endDate || add(e.date, 1), -1),
+      const isStay = stayKind(e.title, e.desc) === 'stay',
+        last = isStay ? e.endDate || add(e.date, 1) : add(e.endDate || add(e.date, 1), -1),
         inDate = e.stay?.in?.date || e.date,
         outDate = e.stay?.out?.date || last;
       const oneDay = inDate === outDate && !e.stay;
@@ -378,7 +379,8 @@ export function render() {
     // A stay with no times written down gets the usual hotel times, marked with ~ so it's clear they're assumed.
     if (r.task) continue;
     if (r.date && (!info || info.kind === 'stay') && stayKind(r.title, r.desc) === 'stay') {
-      const last = add(r.endDate || add(r.date, 1), -1);
+      // An all-day stay covers the nights, so check-out is the morning after its last day.
+      const last = r.endDate || add(r.date, 1);
       info = {
         kind: 'stay',
         ...(info || {}),

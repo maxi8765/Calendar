@@ -860,7 +860,12 @@ export function stayTimes(text, first, endDate) {
     const seg = m[0].replace(new RegExp('^(?:' + words[which] + ')\\b[:\\s]*', 'i'), ''),
       time = timeOf(seg);
     if (!time) return null;
-    const date = dateOf(seg) || (which === 'in' ? first : add(endDate, -1));
+    // The date may come after the word ("Check-out: Dec 15 10am") or before it on the same line ("15 Dec: check out by 10:30").
+    const lineStart = text.lastIndexOf('\n', m.index) + 1,
+      before = text.slice(lineStart, m.index);
+    // A hotel stay entered as all-day covers the nights, so its check-out is the morning after the last day shown.
+    const date =
+      dateOf(seg) || dateOf(before) || (which === 'in' ? first : kind === 'stay' ? endDate : add(endDate, -1));
     return { date, time };
   };
   const ci = grab('in'),

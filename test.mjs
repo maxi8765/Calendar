@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {at,view,parts,week,googleEvent,googlePatch,movedTimes} from './core.mjs';
+import { at,view,parts,week,googleEvent,googlePatch,movedTimes} from './core.mjs';
 test('A fixed meeting moves with a day’s city, a floating meeting does not',()=>{
  const d='2026-12-08', start=at(d,'10:00','America/Lima'), end=at(d,'11:00','America/Lima');
  assert.equal(new Date(start).toISOString(),'2026-12-08T15:00:00.000Z');
@@ -233,7 +233,7 @@ test('QF15 and AS1360 (no "Flight" in the title) are drawn on their local clocks
 test('Check-in and check-out times are read from a stay\'s notes',()=>{
  const villa='Villa Beltramo\n+1 541-848-7138\n\nCheck-in: Feb 12, 2027 3:00pm\nCheck-out: Feb 18, 2027 11:00am\nConfirmation number: HMREAK3AHC';
  assert.deepEqual(stayTimes(villa,'2027-02-12','2027-02-18'),{kind:'stay',in:{date:'2027-02-12',time:'15:00'},out:{date:'2027-02-18',time:'11:00'}});
- assert.deepEqual(stayTimes('Check in from 14:00. Check out by 10am.','2026-12-08','2026-12-11'),{kind:'stay',in:{date:'2026-12-08',time:'14:00'},out:{date:'2026-12-10',time:'10:00'}});
+ assert.deepEqual(stayTimes('Check in from 14:00. Check out by 10am.','2026-12-08','2026-12-11'),{kind:'stay',in:{date:'2026-12-08',time:'14:00'},out:{date:'2026-12-11',time:'10:00'}});
  assert.deepEqual(stayTimes('Check-in: 5 Jan 2:30 pm','2026-12-30','2027-01-07').in,{date:'2027-01-05',time:'14:30'});
  assert.equal(stayTimes('Booked through Airbnb','2027-02-12','2027-02-18'),null);
  const row=googleEvent({id:'v',summary:'Stay at Villa Beltramo',description:villa,start:{date:'2027-02-12'},end:{date:'2027-02-18'}},'nic',false,'Australia/Sydney');
@@ -241,7 +241,7 @@ test('Check-in and check-out times are read from a stay\'s notes',()=>{
 });
 
 test('Other languages, car hire and cruises',()=>{
- assert.deepEqual(stayTimes('Hotel Casa Gangotena\nEntrada: 15:00\nSalida: 12:00','2026-12-08','2026-12-10'),{kind:'stay',in:{date:'2026-12-08',time:'15:00'},out:{date:'2026-12-09',time:'12:00'}});
+ assert.deepEqual(stayTimes('Hotel Casa Gangotena\nEntrada: 15:00\nSalida: 12:00','2026-12-08','2026-12-10'),{kind:'stay',in:{date:'2026-12-08',time:'15:00'},out:{date:'2026-12-10',time:'12:00'}});
  assert.deepEqual(stayTimes('Hertz car hire\nPick-up 14 Feb 9:30am\nDrop-off 17 Feb 4pm','2027-02-14','2027-02-18'),{kind:'car',in:{date:'2027-02-14',time:'09:30'},out:{date:'2027-02-17',time:'16:00'}});
  assert.equal(stayTimes('Cruise on the Santa Cruz II\nEmbarkation 3pm\nDisembarkation 8am','2026-12-10','2026-12-15').kind,'cruise');
  assert.equal(stayKind('Stay at Villa Beltramo'),'stay');assert.equal(stayKind('Avis rental car'),'car');assert.equal(stayKind('Galapagos'),null);
@@ -259,4 +259,14 @@ test('a call you set in another zone on purpose keeps that zone; an invitation d
   assert.equal(mine.callZ, 'America/Lima');
   assert.equal(invite.callZ, undefined);
   assert.equal(homeZone.callZ, undefined);
+});
+
+test('a hotel check-out written as "15 Dec: check out by 10:30 am" lands on 15 Dec', () => {
+  const s = stayTimes('Two nights.\n15 Dec: check out and be in the lobby by 10:30 am.', '2026-12-13', '2026-12-15');
+  assert.deepEqual(s.out, { date: '2026-12-15', time: '10:30' });
+});
+
+test('an all-day hotel stay checks out the morning after its last day', () => {
+  const s = stayTimes('Check-out 11:00', '2026-12-13', '2026-12-15');
+  assert.equal(s.out.date, '2026-12-15');
 });
