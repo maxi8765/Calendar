@@ -8,3 +8,4 @@ eslint.config.mjs
 tests
 node_modules
 .gitignore
+promo
