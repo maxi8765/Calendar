@@ -26,9 +26,26 @@
 </dialog>
 <dialog id="help" autofocus><div class="dialogHead"><h2>Help</h2><button type="button" class="close" aria-label="Close"><img class="control-icon" src="/assets/calendar/icons/close.svg" alt=""></button></div>
 <p>Paper Calendar is for scheduling at a place where you’re not yet, but will be. It shows every event at the local time of the place where it happens, like a paper diary. Video calls and events with no place show on the clock of where you’ll be when they start: the place of your last event or hotel check-in before them, or where your flight lands. Under each date you’ll see which clocks that day is on, and a ? marks an event whose place couldn’t be read.</p>
+<h3 class="key-title">The buttons at the top</h3>
+<div class="key-bar phone-key" aria-hidden="true"><span class="k k-today" data-n="1"><b id="keyDay">13</b></span><span class="k k-view" id="keyView" data-n="2"></span><span class="k k-prev" data-n="3"></span><span class="key-range">Mon, 14 Dec</span><span class="k k-next" data-n="3"></span><span class="k k-sync" data-n="4"></span><span class="k k-add" data-n="5"></span></div>
+<ol class="key-list phone-key">
+<li><b>Today.</b> Jumps back to today.</li>
+<li><b>Day or week.</b> Switches the view. It shows the view you’ll switch to: <span class="k k-day k-inline"></span> means day view, <span class="k k-week k-inline"></span> means week view.</li>
+<li><b>Back and forward</b> a day or a week. You can also swipe the calendar left or right.</li>
+<li><b>Google.</b> Connect your Google Calendar, choose which calendars to show, sync, or add a travel itinerary.</li>
+<li><b>Add an event.</b></li>
+</ol>
+<p class="desk-key">At the top: <b>Today</b>; the arrows go back and forward; the <b>Week / Day</b> menu switches the view; <b>Google Calendar</b> connects and syncs; <b>Create</b> on the left adds an event. Keys: D day, W week, T today, J and K forward and back, C create, ? help.</p>
+<h3 class="key-title">On the calendar</h3>
+<ul class="key-list">
+<li>Tap an event to see its details, edit it, or join its video call.</li>
+<li>Pinch to make the hours taller or shorter.</li>
+<li>Tap a date under the weekday to open that day.</li>
+</ul>
 <ul class="help-menu">
 <li><button type="button" id="helpGoogle">Connect Google Calendar</button><span>Show, add, move and delete your Google events.</span></li>
 <li><button type="button" id="helpTrip">Add a travel itinerary</button><span>Turn an itinerary from your travel agent into calendar events.</span></li>
+<li><button type="button" class="help-link" id="tipsAgain">Show tips again</button><span>The four quick tips you saw when you first opened the app.</span></li>
 <li><a class="help-link" href="/">About Paper Calendar</a><span>What the app does and how it uses your Google data.</span></li>
 <li><a class="help-link" href="/whitepaper.html">White paper</a><span>Why the app exists and how it decides each event’s time.</span></li>
 <li><a class="help-link" href="/#privacy-policy">Privacy policy</a><span>What the app stores and how to remove it.</span></li>

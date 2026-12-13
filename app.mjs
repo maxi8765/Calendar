@@ -1,5 +1,6 @@
 // Paper Calendar: start-up. Wires the help menu and install button, and loads the calendar.
 // The app is split into modules under src/; core.mjs holds the time zone logic, with tests in test.mjs.
+import { maybeStartTips, startTips } from './src/tour.mjs';
 import { $ } from './src/dom.mjs';
 import { drag } from './src/gestures.mjs';
 import { getToken, loadCalendars, syncWeek } from './src/google.mjs';
@@ -75,4 +76,10 @@ render();
     else syncWeek();
   } else if (back && back !== 'connected') openSync();
   render();
+  maybeStartTips();
 })();
+// Help: replay the first-open tips.
+$('#tipsAgain').onclick = () => {
+  $('#help').close();
+  startTips();
+};

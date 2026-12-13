@@ -1783,3 +1783,13 @@ details.prompt {
 /* Join links for calls in the details popup. */
 .join { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
 .join-link { color: #1f1f1f; font-weight: 500; }
+
+/* First-open tips */
+.tips { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
+.tip-ring { position: fixed; border-radius: 10px; box-shadow: 0 0 0 2px #1f1f1f, 0 0 0 9999px rgba(0, 0, 0, 0.38); transition: all 0.2s; }
+.tip-box { position: fixed; pointer-events: auto; background: #fff; color: #1f1f1f; border-radius: 14px; padding: 14px 16px 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); }
+.tip-box p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
+.tip-actions { display: flex; align-items: center; gap: 8px; }
+.tip-count { flex: 1; font-size: 13px; color: #5f6368; }
+.tip-actions button { border: 1px solid #747775; background: #fff; border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+.tip-actions button.primary { background: #1f1f1f; color: #fff; border-color: #1f1f1f; }
