@@ -277,3 +277,10 @@ test('check-out dates written as an ISO date or a weekday', () => {
   assert.equal(stayTimes('Check out Mon 11am', '2026-12-13', '2026-12-15').out.date, '2026-12-14');
   assert.equal(stayTimes('Check-in from 3pm, Sunday', '2026-12-13', '2026-12-15').in.date, '2026-12-13');
 });
+test('an event with no place and no call link stays on the time Google holds',()=>{
+ const e=googleEvent({id:'nw',summary:'Meet at Northgate (proposed)',start:{dateTime:'2026-12-21T10:30:00+10:00',timeZone:'Australia/Brisbane'},end:{dateTime:'2026-12-21T12:00:00+10:00',timeZone:'Australia/Brisbane'},organizer:{self:true},attendees:[{email:'philip@onetime.sport'},{self:true,responseStatus:'accepted'}],conferenceData:{}},'primary',true,'Australia/Brisbane');
+ assert.ok(!e.floating);
+ assert.equal(e.z,'Australia/Brisbane');
+ const c=googleEvent({id:'c',summary:'Catch up',hangoutLink:'https://meet.google.com/x',start:{dateTime:'2026-12-21T10:30:00+10:00',timeZone:'Australia/Brisbane'},end:{dateTime:'2026-12-21T11:00:00+10:00',timeZone:'Australia/Brisbane'}},'primary',true,'Australia/Brisbane');
+ assert.ok(c.floating);
+});
