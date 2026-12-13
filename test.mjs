@@ -270,3 +270,10 @@ test('an all-day hotel stay checks out the morning after its last day', () => {
   const s = stayTimes('Check-out 11:00', '2026-12-13', '2026-12-15');
   assert.equal(s.out.date, '2026-12-15');
 });
+
+test('check-out dates written as an ISO date or a weekday', () => {
+  assert.equal(stayTimes('Check-out 2026-12-15 10:30', '2026-12-13', '2026-12-15').out.date, '2026-12-15');
+  assert.equal(stayTimes('Tuesday: check out by 10:30 am', '2026-12-13', '2026-12-15').out.date, '2026-12-15');
+  assert.equal(stayTimes('Check out Mon 11am', '2026-12-13', '2026-12-15').out.date, '2026-12-14');
+  assert.equal(stayTimes('Check-in from 3pm, Sunday', '2026-12-13', '2026-12-15').in.date, '2026-12-13');
+});

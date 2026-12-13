@@ -837,9 +837,28 @@ export function stayTimes(text, first, endDate) {
       mo = MONTHS[df[2].slice(0, 3).toLowerCase()];
       y = df[3] ? +df[3] : year;
     }
-    if (!mo) return '';
-    if (!m[3] && mo < Number(first.slice(5, 7)) - 6) y++;
-    return `${y}-${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}`;
+    let out = '';
+    if (mo) {
+      if (!m[3] && mo < Number(first.slice(5, 7)) - 6) y++;
+      out = `${y}-${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}`;
+    }
+    // Also an ISO date ("2026-12-15") or a weekday ("Tuesday"), whichever comes first in the text.
+    // A weekday is the first such day from the stay's first day to the day after its last.
+    const iso = t.match(/\b(20\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b/);
+    const wd = t.match(/\b(mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?\b\.?/i);
+    const cands = [];
+    if (out) cands.push([m.index, out]);
+    if (iso) cands.push([iso.index, iso[0]]);
+    if (wd) {
+      const want = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].indexOf(wd[1].slice(0, 3).toLowerCase());
+      for (let d = first; d <= endDate; d = add(d, 1))
+        if (new Date(d + 'T12:00:00Z').getUTCDay() === want) {
+          cands.push([wd.index, d]);
+          break;
+        }
+    }
+    cands.sort((x, y) => x[0] - y[0]);
+    return cands.length ? cands[0][1] : '';
   };
   const timeOf = t => {
     const m = t.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)|\b([01]?\d|2[0-3]):([0-5]\d)\b/i);
