@@ -677,7 +677,10 @@ export function render() {
       if (e.zoneGuess) {
         const g = el('span', 'guess-mark', '?');
         g.title = 'Time zone guessed';
-        block.prepend(g);
+        // On the title's line, so the text sits to its right.
+        const title = block.querySelector('b');
+        if (title) title.prepend(g, ' ');
+        else block.prepend(g);
       }
       {
         const txt = el('span', 'txt');
