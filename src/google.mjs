@@ -20,7 +20,7 @@ export async function gcall(path, opt = {}) {
           }
         : {}),
     },
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(60000),
   });
 }
 export async function updateGoogle(e, data) {
@@ -150,13 +150,23 @@ export function offlineText() {
 }
 // Google sign-in runs through this site's /auth service, which keeps people connected.
 // The app asks it for a fresh access token whenever the current one is missing or about to expire.
+// A failed attempt (no signal, Google or the site briefly down) never stops the app trying again:
+// it returns false and schedules a quiet retry, keeping you signed in.
 export async function getToken() {
+  try {
+    return await getToken0();
+  } catch {
+    if (state.wasConnected) retryLater();
+    return false;
+  }
+}
+async function getToken0() {
   try {
     const r = await fetch('/auth/token', {
       method: 'POST',
       credentials: 'same-origin',
       cache: 'no-store',
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(60000),
     });
     if (r.status === 401) {
       const why = (await r.json().catch(() => ({}))).why;
@@ -309,7 +319,7 @@ export async function getAll(path, q = {}) {
       },
       cache: 'no-store',
       referrerPolicy: 'no-referrer',
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(90000),
     });
     if (r.status === 401 && !retried) {
       retried = true;
@@ -386,7 +396,7 @@ export async function tasksGet(path, q = {}) {
       },
       cache: 'no-store',
       referrerPolicy: 'no-referrer',
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(60000),
     });
     if (!r.ok) {
       const e = Error('tasks ' + r.status);
@@ -511,7 +521,7 @@ export async function setTaskDone(e, done) {
               completed: null,
             },
       ),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(60000),
     },
   );
   if (!r.ok) throw Error('Google Tasks didn’t save that. Try again.');
@@ -572,16 +582,18 @@ export async function prefetchAround(centre, epoch) {
   if (!ids.length || !rt.session.connected) return;
   prefetching = true;
   try {
+    // Stamp the data with when it was asked for, and never let it overwrite a week refreshed since then.
+    const at = Date.now();
     const first = add(home, -7 * BACK),
       last = add(home, 7 * AHEAD),
       rows = await fetchRange(first, last, ids);
     if (epoch !== rt.syncEpoch) return;
-    const at = Date.now();
     for (let k = first; k <= last; k = add(k, 7))
-      state.cache[k] = {
-        checked: at,
-        events: rows.filter(r => inWeek(r, k)),
-      };
+      if (!(state.cache[k]?.checked > at))
+        state.cache[k] = {
+          checked: at,
+          events: rows.filter(r => inWeek(r, k)),
+        };
     savedAround = {
       centre: home,
       at,
@@ -613,10 +625,11 @@ export async function syncWeek() {
   rt.syncMessage = 'Refreshing calendar events…';
   render();
   try {
+    const asked = Date.now();
     const rows = await fetchWeek(keep, ids);
     if (epoch !== rt.syncEpoch) return;
     state.cache[keep] = {
-      checked: Date.now(),
+      checked: asked,
       events: rows,
     };
     pruneCache();
@@ -666,8 +679,13 @@ document.addEventListener('visibilitychange', () => {
   if (needRetry) {
     rt.retryDelay = 15000;
     retryNow();
+  } else if (!rt.session.connected && state.wasConnected) {
+    rt.retryDelay = 15000;
+    retryNow();
   } else if (rt.session.connected && Date.now() - (cache()?.checked || 0) > 120000) syncWeek();
 });
 setInterval(() => {
-  if (!document.hidden && rt.session.connected) syncWeek();
+  if (document.hidden) return;
+  if (rt.session.connected) syncWeek();
+  else if (state.wasConnected) retryNow();
 }, 300000);

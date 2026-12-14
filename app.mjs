@@ -54,6 +54,7 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker
     .register('/sw.js', { scope: '/' })
     .then(r => {
+      if (!r) return;
       setInterval(() => {
         if (!document.hidden) r.update().catch(() => {});
       }, 900000);
