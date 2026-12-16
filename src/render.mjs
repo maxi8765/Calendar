@@ -99,6 +99,18 @@ export function zoneAt(rows, t, d, home) {
 }
 // The same, with the place's name and the reason, so the app can show the user what it assumed.
 const clean = s => (s || '').replace(/^(Stay(\s+at|:)|Hotel:|Car hire:?|Car rental:?)\s*/i, '').trim();
+// On the day, the phone itself confirms a guess: if its clock is on the same time as the guessed
+// place, the "?" goes. Only the phone's time zone setting is read, never its location.
+export function hereNow(z, t) {
+  if (!z || !Number.isFinite(t) || Math.abs(t - Date.now()) > 18 * 3600000) return false;
+  try {
+    const a = parts(t, z),
+      b = parts(t, deviceZone());
+    return a.date === b.date && a.time === b.time;
+  } catch {
+    return false;
+  }
+}
 export function whereAt(rows, t, d, home) {
   const signals = [];
   for (const e of rows) {
@@ -131,18 +143,18 @@ export function whereAt(rows, t, d, home) {
       if (!prev || g.start > prev.start) prev = g;
     } else if (!next || g.start < next.start) next = g;
   const fresh = g => (g.stay ? t < g.end : t - g.end < 86400000);
-  const staying = g => ({ z: g.z, name: g.name, why: 'you’ll be staying at ' + g.title });
+  const staying = g => ({ z: g.z, name: g.name, sure: true, why: 'you’ll be staying at ' + g.title });
   if (prev && fresh(prev)) {
     if (prev.stay) return staying(prev);
     if (prev.arr?.z && t >= prev.end)
-      return { z: prev.arr.z, name: prev.arr.name, why: 'you’ll have landed (' + prev.title + ')' };
-    if (prev.arr?.z) return { z: prev.z, name: prev.name, why: 'you’ll still be on ' + prev.title };
-    return { z: prev.z, name: prev.name, why: 'your last event before it is ' + prev.title };
+      return { z: prev.arr.z, name: prev.arr.name, sure: true, why: 'you’ll have landed (' + prev.title + ')' };
+    if (prev.arr?.z) return { z: prev.z, name: prev.name, sure: true, why: 'you’ll still be on ' + prev.title };
+    return { z: prev.z, name: prev.name, sure: true, why: 'your last event before it is ' + prev.title };
   }
   const stay = signals.filter(g => g.stay && g.start <= t && t < g.end).sort((x, y) => y.start - x.start)[0];
   if (stay) return staying(stay);
   if (next && next.start - t < 86400000)
-    return { z: next.z, name: next.name, why: 'your next event after it is ' + next.title };
+    return { z: next.z, name: next.name, sure: true, why: 'your next event after it is ' + next.title };
   // Nothing close by: you're still wherever your last event left you.
   if (prev && !prev.stay) {
     if (prev.arr?.z && t >= prev.end)
@@ -550,7 +562,7 @@ export function render() {
           // A call's clock is assumed, so it carries the place and the reason, shown on the block and in details.
           const where = e.floating
             ? e.callZ
-              ? { z: e.callZ, why: 'you set this call in that time zone' }
+              ? { z: e.callZ, sure: true, why: 'you set this call in that time zone' }
               : callWhere(e)
             : null;
           const v = e.floating
@@ -560,6 +572,8 @@ export function render() {
                   zHome: e.z,
                   z: undefined,
                   offsetMinutes: undefined,
+                  // Your calendar either pins down where you'll be or it doesn't: "?" when it doesn't.
+                  zoneGuess: !where.sure && !hereNow(where.z, e.start),
                   where: { ...where, name: where.name ? where.name.split(',')[0].trim() : cityOf(where.z) },
                 },
                 d,
