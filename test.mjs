@@ -335,3 +335,21 @@ test('declined, zero-length and broken-end events are kept, not dropped',()=>{
  assert.ok(d.declined && d.busy===false);
  assert.equal(googleEvent({id:'c',status:'cancelled',...t},'primary',true,'Australia/Brisbane'),null);
 });
+test('a check-out date in the next sentence is not taken as the check-in date',()=>{
+ const t=stayTimes('Check-in 15:00. 15 Dec: check out by 10:30 am.','2026-12-12','2026-12-15');
+ assert.equal(t.in.date,'2026-12-12');assert.equal(t.in.time,'15:00');
+ assert.equal(t.out.date,'2026-12-15');assert.equal(t.out.time,'10:30');
+ const u=stayTimes('Check-in: Dec 5, 2026 1:00pm\nCheck-out: Dec 8, 2026 10:00am','2026-12-05','2026-12-08');
+ assert.equal(u.in.date,'2026-12-05');assert.equal(u.out.date,'2026-12-08');assert.equal(u.out.time,'10:00');
+ const v=stayTimes('Check-in opens Tuesday at 3:00 pm; checkout deadline Wednesday at noon','2026-12-15','2026-12-16');
+ assert.equal(v.in.date,'2026-12-15');
+});
+test('a personal entry keeps the clock time written; anything shared keeps its moment',()=>{
+ const g=x=>googleEvent({id:'x',summary:'Snorkel trip',creator:{self:true},organizer:{self:true},start:{dateTime:'2026-12-14T08:00:00+10:00',timeZone:'Australia/Brisbane'},end:{dateTime:'2026-12-14T12:00:00+10:00',timeZone:'Australia/Brisbane'},...x},'primary',true,'Australia/Brisbane');
+ assert.ok(g({}).wall);                                       // only you, no place: written time
+ assert.ok(g({location:'Casa Opuntia'}).wall);                 // a place the app can't read: same
+ assert.ok(!g({location:'Puerto Ayora, Galapagos'}).floating); // a place it can read: that place
+ assert.ok(!g({hangoutLink:'https://meet.google.com/a'}).wall);// a call: the agreed moment
+ assert.ok(!g({attendees:[{email:'phil@x'},{self:true}]}).wall);// someone else involved: the agreed moment
+ assert.ok(!g({start:{dateTime:'2026-12-14T08:00:00-06:00',timeZone:'Pacific/Galapagos'},end:{dateTime:'2026-12-14T09:00:00-06:00',timeZone:'Pacific/Galapagos'}}).wall); // zone set on purpose
+});

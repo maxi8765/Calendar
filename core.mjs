@@ -494,12 +494,20 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
     );
   // A place the app can read means you'll be there, even if Google added a Meet link on its own.
   const placeKnown = !!loc && !online && !!zoneFromLocation(e.location, cities);
+  // A personal entry (only you, no call link) left on your calendar's own zone is written the way a
+  // paper diary is: the clock time you typed is local to wherever you'll be. Its place, if any, can't be
+  // read, so it goes where you'll be too, keeping the time you wrote.
+  const others = (e.attendees || []).some(x => !x.self && !x.resource);
+  const link = !!e.hangoutLink || !!e.conferenceData?.entryPoints?.length || online;
+  const homeStamp = !given || given === calZone || /^(UTC|GMT|Etc\/.*)$/.test(given);
+  const personal = mine && !fromGmail && !others && !link;
   const floating =
     !saved &&
     !placeKnown &&
     (!!e.hangoutLink ||
       !!e.conferenceData?.entryPoints?.length ||
       !loc ||
+      (personal && homeStamp) ||
       /https?:\/\/|zoom\.us|teams\.microsoft|meet\.google|webex|^(zoom|teams|google meet|meet|skype|online|virtual|video call|phone|call)\b/i.test(
         loc,
       ));
@@ -517,6 +525,7 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
     raw !== calZone
   )
     a.callZ = raw;
+  if (floating && personal && homeStamp && !a.callZ) a.wall = true;
   if (guess && !floating) a.zoneGuess = true;
   if (zone) {
     // Arrival zone: the event's own end zone if Google has one, otherwise the destination in a flight title.
@@ -918,12 +927,19 @@ export function stayTimes(text, first, endDate) {
   const grab = which => {
     const m = text.match(new RegExp('(?:' + words[which] + ')\\b[^\\n]{0,60}', 'i'));
     if (!m) return null;
-    const seg = m[0].replace(new RegExp('^(?:' + words[which] + ')\\b[:\\s]*', 'i'), ''),
+    // Read only this clause: stop at the end of the sentence or at the other word ("Check-in 15:00.
+    // 15 Dec: check out by 10:30" gives check-in no date, so it isn't put on the check-out day).
+    const other = which === 'in' ? words.out : words.in;
+    const clause = t => t.split(new RegExp('\\.\\s+(?=[A-Z0-9])|;|(?=' + other + ')', 'i'))[0];
+    const seg = clause(m[0].replace(new RegExp('^(?:' + words[which] + ')\\b[:\\s]*', 'i'), '')),
       time = timeOf(seg);
     if (!time) return null;
-    // The date may come after the word ("Check-out: Dec 15 10am") or before it on the same line ("15 Dec: check out by 10:30").
+    // The date may come after the word ("Check-out: Dec 15 10am") or before it in the same sentence ("15 Dec: check out by 10:30").
     const lineStart = text.lastIndexOf('\n', m.index) + 1,
-      before = text.slice(lineStart, m.index);
+      before = text
+        .slice(lineStart, m.index)
+        .split(/\.\s+(?=[A-Z0-9])|;/)
+        .pop();
     // A hotel stay entered as all-day covers the nights, so its check-out is the morning after the last day shown.
     const date =
       dateOf(seg) || dateOf(before) || (which === 'in' ? first : kind === 'stay' ? endDate : add(endDate, -1));

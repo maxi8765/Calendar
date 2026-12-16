@@ -22,7 +22,9 @@ async def main():
       print(' guess:',await pg.eval_on_selector_all('.row:has(.guess-mark)',"n=>n.map(x=>x.getAttribute('aria-label'))"))
       await pg.screenshot(path=f'/tmp/zones-{vp["width"]}.png')
       if vp['width']==390:
-        await pg.click('.row:has(.guess-mark)');await pg.wait_for_timeout(300);print(' detail:',await pg.text_content('#detailTime'))
+        # A personal entry at a place the app can't read keeps the time written, on the clock of where you'll be.
+        await pg.click('.row:has-text("Dive briefing")');await pg.wait_for_timeout(300);t=await pg.text_content('#detailTime');print(' detail:',t)
+        print('PASS' if '09:00' in t and 'Brisbane' not in t.split('\n')[0] else 'FAIL')
       print(' errs',errs);await ctx.close()
     await b.close()
 asyncio.run(main())

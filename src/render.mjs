@@ -111,6 +111,25 @@ export function hereNow(z, t) {
     return false;
   }
 }
+// Where a floating event goes and when. A call keeps its moment (agreed with other people) and is shown
+// on the clock of where you'll be. A personal entry keeps the clock time you wrote, local to where you'll
+// be: like a paper diary, "8:00 snorkel" on the 14th is 8:00 there, whatever zone Google stamped.
+export function settle(rows, e) {
+  const home = e.z && validZone(e.z) ? e.z : '';
+  const w0 = whereAt(rows, e.start, home ? parts(e.start, home).date : now(), home);
+  if (!e.wall || !home) return w0;
+  const wrote = parts(e.start, home),
+    len = (e.end || e.start) - e.start;
+  // Where you'll be at that clock time decides the clock; once more in case that moved the place.
+  let z = w0.z,
+    t = at(wrote.date, wrote.time, z);
+  const w1 = whereAt(rows, t, wrote.date, home);
+  if (w1.z !== z) {
+    z = w1.z;
+    t = at(wrote.date, wrote.time, z);
+  }
+  return { ...w1, start: t, end: t + len, kept: wrote.time };
+}
 export function whereAt(rows, t, d, home) {
   const signals = [];
   for (const e of rows) {
@@ -181,8 +200,14 @@ export function shownOn(e, ds, where) {
   if (!Number.isFinite(e.start)) return '';
   const end = Math.max(e.start, (e.end || e.start) - 1);
   if (e.floating) {
-    const z = e.callZ || safeWhere(where, e) || e.z || 'UTC';
-    return inView(parts(e.start, z).date, parts(end, z).date);
+    let w = null;
+    try {
+      w = e.callZ ? null : where(e);
+    } catch {}
+    const z = e.callZ || w?.z || e.z || 'UTC',
+      st = w?.start ?? e.start,
+      en = w?.start != null ? Math.max(w.start, w.end - 1) : end;
+    return inView(parts(st, z).date, parts(en, z).date);
   }
   if (e.z) return inView(parts(e.start, e.z).date, parts(end, e.arr?.z || e.z).date);
   if (e.offsetMinutes != null) {
@@ -489,7 +514,7 @@ export function render() {
     if (!whereMemo.has(e.id)) {
       allRows ||= everything();
       const home = e.z || '';
-      whereMemo.set(e.id, whereAt(allRows, e.start, home ? parts(e.start, home).date : now(), home));
+      whereMemo.set(e.id, settle(allRows, e));
     }
     return whereMemo.get(e.id);
   };
@@ -569,11 +594,12 @@ export function render() {
             ? view(
                 {
                   ...e,
+                  ...(where.start != null ? { start: where.start, end: where.end } : {}),
                   zHome: e.z,
                   z: undefined,
                   offsetMinutes: undefined,
                   // Your calendar either pins down where you'll be or it doesn't: "?" when it doesn't.
-                  zoneGuess: !where.sure && !hereNow(where.z, e.start),
+                  zoneGuess: !where.sure && !hereNow(where.z, where.start ?? e.start),
                   where: { ...where, name: where.name ? where.name.split(',')[0].trim() : cityOf(where.z) },
                 },
                 d,
@@ -834,7 +860,9 @@ export function placeOf(e) {
             all.push(x);
           }
       try {
-        z = whereAt(all, e.start, parts(e.start, e.z && validZone(e.z) ? e.z : 'UTC').date, e.z).z;
+        const w = settle(all, e);
+        z = w.z;
+        if (w.start != null) return { ...parts(w.start, z), z };
       } catch {}
     }
   }
