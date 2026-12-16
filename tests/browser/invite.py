@@ -5,7 +5,7 @@ import os
 BASE=os.environ.get('BASE','http://localhost:8766/app/')
 CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')
 cal={'items':[{'id':'nic','summary':'Ian & Nic','primary':True,'accessRole':'owner','selected':True,'timeZone':'Australia/Brisbane'}]}
-ev={'items':[{'id':'m','iCalUID':'m','status':'confirmed','summary':'Meet at Northgate (proposed)','conferenceData':{},
+ev={'items':[{'id':'m','iCalUID':'m','status':'confirmed','summary':'Meet at Northgate (proposed)','location':'Room 4','conferenceData':{},
  'organizer':{'email':'philip@onetime.sport','displayName':'Phil Almond'},'creator':{'email':'philip@onetime.sport'},
  'attendees':[{'email':'philip@onetime.sport','displayName':'Phil Almond','organizer':True,'responseStatus':'accepted'},{'email':'maxwell.ian@gmail.com','self':True,'responseStatus':'needsAction'}],
  'start':{'dateTime':'2026-12-13T10:30:00+11:00','timeZone':'Australia/Sydney'},'end':{'dateTime':'2026-12-13T12:00:00+11:00','timeZone':'Australia/Sydney'}}]}

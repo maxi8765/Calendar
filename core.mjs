@@ -485,9 +485,8 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
     guess = true;
     a.zoneFrom = invite ? 'organiser' : 'label';
   }
-  // A video call happens wherever you are that day, so the app shows it on the clock of that day's
-  // in-person events. An event with no place but no call link is not a call: it was written down at
-  // the time Google holds, like an entry in a paper diary with no address next to it.
+  // A call or an event with no place happens wherever you'll be when it starts, so the app shows it
+  // on the clock of that place, worked out from the events around it.
   const loc = (e.location || '').trim();
   const online =
     /https?:\/\/|zoom\.us|teams\.microsoft|meet\.google|webex|^(zoom|teams|google meet|meet|skype|online|virtual|video call|phone|call)\b/i.test(
@@ -500,7 +499,7 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
     !placeKnown &&
     (!!e.hangoutLink ||
       !!e.conferenceData?.entryPoints?.length ||
-      (!loc && /\b(call|calls|zoom|skype|webex|facetime|whatsapp|video|phone|dial[- ]in|webinar)\b/i.test(e.summary || '')) ||
+      !loc ||
       /https?:\/\/|zoom\.us|teams\.microsoft|meet\.google|webex|^(zoom|teams|google meet|meet|skype|online|virtual|video call|phone|call)\b/i.test(
         loc,
       ));

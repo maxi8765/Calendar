@@ -18,7 +18,7 @@ export function clockNote(e) {
       e.where.name +
       ' time, assumed because ' +
       e.where.why +
-      '. A call has no place of its own.'
+      (e.loc ? '. A call has no place of its own.' : '. It has no place written, so it’s shown where you’ll be.')
     );
   const c = e.z ? cityOf(e.z) : '',
     place = e.place || e.zName || c;

@@ -277,9 +277,9 @@ test('check-out dates written as an ISO date or a weekday', () => {
   assert.equal(stayTimes('Check out Mon 11am', '2026-12-13', '2026-12-15').out.date, '2026-12-14');
   assert.equal(stayTimes('Check-in from 3pm, Sunday', '2026-12-13', '2026-12-15').in.date, '2026-12-13');
 });
-test('an event with no place and no call link stays on the time Google holds',()=>{
+test('an event with no place moves to where you will be, like a call',()=>{
  const e=googleEvent({id:'nw',summary:'Meet at Northgate (proposed)',start:{dateTime:'2026-12-21T10:30:00+10:00',timeZone:'Australia/Brisbane'},end:{dateTime:'2026-12-21T12:00:00+10:00',timeZone:'Australia/Brisbane'},organizer:{self:true},attendees:[{email:'philip@onetime.sport'},{self:true,responseStatus:'accepted'}],conferenceData:{}},'primary',true,'Australia/Brisbane');
- assert.ok(!e.floating);
+ assert.ok(e.floating);
  assert.equal(e.z,'Australia/Brisbane');
  const c=googleEvent({id:'c',summary:'Catch up',hangoutLink:'https://meet.google.com/x',start:{dateTime:'2026-12-21T10:30:00+10:00',timeZone:'Australia/Brisbane'},end:{dateTime:'2026-12-21T11:00:00+10:00',timeZone:'Australia/Brisbane'}},'primary',true,'Australia/Brisbane');
  assert.ok(c.floating);
@@ -293,7 +293,8 @@ test('call wording in the title makes a call; a meeting with a place or none doe
  const t=(summary,location)=>googleEvent({id:'x',summary,location,start:{dateTime:'2026-12-21T10:30:00+10:00',timeZone:'Australia/Brisbane'},end:{dateTime:'2026-12-21T11:00:00+10:00'}},'primary',true,'Australia/Brisbane');
  assert.ok(t('Call with Phil').floating);
  assert.ok(t('Zoom: board').floating);
- assert.ok(!t('Meet at Northgate (proposed)').floating);
+ assert.ok(t('Meet at Northgate (proposed)').floating);
+ assert.ok(!t('Meet at Northgate','Northgate, Brisbane').floating);
  assert.ok(!t('Call in at the bank','Queen St, Brisbane').floating);
  assert.ok(t('Board','https://zoom.us/j/1').floating);
 });
@@ -305,7 +306,7 @@ test('who made the event decides how far its zone is trusted',()=>{
  // Made by me on a shared calendar: still mine.
  e=g({organizer:{email:'abc@group.calendar.google.com'},creator:{self:true}});assert.equal(e.zoneFrom,'google');
  // An invitation: the organiser's home zone, so a guess, and who sent it is kept.
- e=g({organizer:{email:'phil@onetime.sport',displayName:'Phil'},creator:{email:'phil@onetime.sport'}});
+ e=g({location:'Room 4',organizer:{email:'phil@onetime.sport',displayName:'Phil'},creator:{email:'phil@onetime.sport'}});
  assert.equal(e.zoneFrom,'organiser');assert.ok(e.zoneGuess);assert.equal(e.by,'Phil');
  assert.equal(e.z,'Australia/Sydney');assert.equal(e.people[0].n,'Phil');
  // An invitation with a place the app knows: the place wins.
