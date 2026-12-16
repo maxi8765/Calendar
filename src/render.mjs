@@ -124,6 +124,11 @@ export function settle(rows, e) {
   let z = w0.z,
     t = at(wrote.date, wrote.time, z);
   const w1 = whereAt(rows, t, wrote.date, home);
+  // Unless the calendar clearly puts you somewhere, the zone the entry was made in stands.
+  if (!w1.sure) {
+    const t0 = at(wrote.date, wrote.time, home);
+    return { z: home, start: t0, end: t0 + len, kept: wrote.time, why: 'nothing in your calendar says where you’ll be, so the time zone it was entered in' };
+  }
   if (w1.z !== z) {
     z = w1.z;
     t = at(wrote.date, wrote.time, z);

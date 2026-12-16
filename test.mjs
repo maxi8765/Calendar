@@ -302,9 +302,11 @@ test('who made the event decides how far its zone is trusted',()=>{
  const base={summary:'Meeting',start:{dateTime:'2026-12-21T10:30:00+11:00',timeZone:'Australia/Sydney'},end:{dateTime:'2026-12-21T11:30:00+11:00',timeZone:'Australia/Sydney'}};
  const g=x=>googleEvent({id:'x',...base,...x},'primary',true,'Australia/Brisbane');
  // Mine, zone set on purpose: trusted.
- let e=g({organizer:{self:true}});assert.equal(e.zoneFrom,'google');assert.ok(!e.zoneGuess);
+ // Mine and shared with someone, zone set on purpose: trusted. Mine and personal: the time typed decides (see below).
+ let e=g({organizer:{self:true},attendees:[{email:'a@x'},{self:true}]});assert.equal(e.zoneFrom,'google');assert.ok(!e.zoneGuess);
+ assert.ok(g({organizer:{self:true}}).wall);
  // Made by me on a shared calendar: still mine.
- e=g({organizer:{email:'abc@group.calendar.google.com'},creator:{self:true}});assert.equal(e.zoneFrom,'google');
+ e=g({organizer:{email:'abc@group.calendar.google.com'},creator:{self:true},attendees:[{email:'a@x'},{self:true}]});assert.equal(e.zoneFrom,'google');
  // An invitation: the organiser's home zone, so a guess, and who sent it is kept.
  e=g({location:'Room 4',organizer:{email:'phil@onetime.sport',displayName:'Phil'},creator:{email:'phil@onetime.sport'}});
  assert.equal(e.zoneFrom,'organiser');assert.ok(e.zoneGuess);assert.equal(e.by,'Phil');
@@ -351,5 +353,15 @@ test('a personal entry keeps the clock time written; anything shared keeps its m
  assert.ok(!g({location:'Puerto Ayora, Galapagos'}).floating); // a place it can read: that place
  assert.ok(!g({hangoutLink:'https://meet.google.com/a'}).wall);// a call: the agreed moment
  assert.ok(!g({attendees:[{email:'phil@x'},{self:true}]}).wall);// someone else involved: the agreed moment
- assert.ok(!g({start:{dateTime:'2026-12-14T08:00:00-06:00',timeZone:'Pacific/Galapagos'},end:{dateTime:'2026-12-14T09:00:00-06:00',timeZone:'Pacific/Galapagos'}}).wall); // zone set on purpose
+ // A zone other than the calendar's, with no place: could be set on purpose or the phone's; the time typed
+ // goes where the calendar clearly puts you, else stays in that zone (decided when drawn).
+ assert.ok(g({start:{dateTime:'2026-12-14T08:00:00-06:00',timeZone:'Pacific/Galapagos'},end:{dateTime:'2026-12-14T09:00:00-06:00',timeZone:'Pacific/Galapagos'}}).wall);
+});
+test('your own entry: the place written decides, and the time typed is local to it, whatever zone Google stamped',()=>{
+ const g=(loc,dt,tz,x={})=>{const e=googleEvent({id:'x',summary:'Dentist',location:loc,creator:{self:true},organizer:{self:true},start:{dateTime:dt,timeZone:tz},end:{dateTime:dt.replace('10:00','11:00'),timeZone:tz},...x},'primary',true,'Australia/Brisbane');return [e.z,parts(e.start,e.z).date,parts(e.start,e.z).time]};
+ assert.deepEqual(g('Lima, Peru','2026-12-22T10:00:00+10:00','Australia/Brisbane'),['America/Lima','2026-12-22','10:00']);   // planned from home
+ assert.deepEqual(g('Brisbane','2026-12-22T10:00:00-03:00','America/Santiago'),['Australia/Brisbane','2026-12-22','10:00']); // typed overseas, zone not changed
+ assert.deepEqual(g('Lima, Peru','2026-12-22T10:00:00-05:00','America/Lima'),['America/Lima','2026-12-22','10:00']);        // zone set correctly
+ // With someone else involved, the agreed moment stands.
+ assert.deepEqual(g('Lima, Peru','2026-12-22T10:00:00+10:00','Australia/Brisbane',{attendees:[{email:'juan@x'},{self:true}]}),['America/Lima','2026-12-21','19:00']);
 });

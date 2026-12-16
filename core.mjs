@@ -406,6 +406,13 @@ function people(e) {
   // Just you on the list says nothing.
   return list.some(p => !p.me) ? { people: list } : {};
 }
+// The date and clock time as typed into Google: in the event's own zone stamp, or failing that the
+// literal time in its timestamp.
+function typedTime(st, instant, zone) {
+  if (zone && validZone(zone)) return parts(instant, zone);
+  const m = (st?.dateTime || '').match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);
+  return m ? { date: m[1], time: m[2] } : null;
+}
 export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
   // Cancelled events are gone from Google too. Declined ones still show in Google, so they show here, crossed out.
   if (e.status === 'cancelled') return null;
@@ -441,7 +448,7 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
       ...(st ? { stay: st } : {}),
     };
   }
-  const start = Date.parse(e.start?.dateTime);
+  let start = Date.parse(e.start?.dateTime);
   // An event with no length (a reminder) or a broken end still shows, at its start.
   let end = Date.parse(e.end?.dateTime);
   if (!Number.isFinite(start)) return null;
@@ -463,9 +470,23 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
   if (invite) a.by = e.organizer.displayName || e.organizer.email || '';
   // Only the organiser can move an invitation, unless they let guests change it.
   if (invite && !e.guestsCanModify) a.locked = true;
+  // A personal entry (only you, no call link): Google's zone stamp is the calendar's default or the
+  // phone's zone when it was typed (people forget to change it), so the place written decides, and the
+  // time typed is local to that place, as in a paper diary.
+  const locText = (e.location || '').trim();
+  const onlineLoc =
+    /https?:\/\/|zoom\.us|teams\.microsoft|meet\.google|webex|^(zoom|teams|google meet|meet|skype|online|virtual|video call|phone|call)\b/i.test(
+      locText,
+    );
+  const others = (e.attendees || []).some(x => !x.self && !x.resource);
+  const link = !!e.hangoutLink || !!e.conferenceData?.entryPoints?.length || onlineLoc;
+  // Typed by you, not imported: Google names you as creator or organiser, and it isn't a flight
+  // (airline times come with the right moment, whatever zone they're stamped with).
+  const typedByYou = !!(e.creator?.self || e.organizer?.self) && !/\bflight\b/i.test(e.summary || '') && !arrivalPlace(e.summary, cities);
+  const personal = typedByYou && !fromGmail && !others && !link && !saved;
   let zone = saved && validZone(saved) ? saved : '';
   if (zone) a.zoneFrom = 'saved';
-  if (!zone && given && validZone(given) && calZone && given !== calZone && !invite) {
+  if (!zone && given && validZone(given) && calZone && given !== calZone && !invite && !personal) {
     zone = given;
     a.zoneFrom = 'google';
   }
@@ -476,6 +497,14 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
       zone = fromLoc;
       a.zoneFrom = 'location';
       if (out.name) a.zName = out.name;
+    }
+  }
+  if (personal && a.zoneFrom === 'location') {
+    const typed = typedTime(e.start, start, given);
+    if (typed) {
+      const len = end - start;
+      start = at(typed.date, typed.time, zone);
+      end = start + len;
     }
   }
   // Only Google's own label is left: the app couldn't confirm the place, so the time is marked as a guess.
@@ -497,17 +526,13 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
   // A personal entry (only you, no call link) left on your calendar's own zone is written the way a
   // paper diary is: the clock time you typed is local to wherever you'll be. Its place, if any, can't be
   // read, so it goes where you'll be too, keeping the time you wrote.
-  const others = (e.attendees || []).some(x => !x.self && !x.resource);
-  const link = !!e.hangoutLink || !!e.conferenceData?.entryPoints?.length || online;
-  const homeStamp = !given || given === calZone || /^(UTC|GMT|Etc\/.*)$/.test(given);
-  const personal = mine && !fromGmail && !others && !link;
   const floating =
     !saved &&
     !placeKnown &&
     (!!e.hangoutLink ||
       !!e.conferenceData?.entryPoints?.length ||
       !loc ||
-      (personal && homeStamp) ||
+      personal ||
       /https?:\/\/|zoom\.us|teams\.microsoft|meet\.google|webex|^(zoom|teams|google meet|meet|skype|online|virtual|video call|phone|call)\b/i.test(
         loc,
       ));
@@ -518,6 +543,7 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
   if (
     floating &&
     mine &&
+    !personal &&
     raw &&
     validZone(raw) &&
     !/^(UTC|GMT|Etc\/.*)$/.test(raw) &&
@@ -525,12 +551,13 @@ export function googleEvent(e, cal, primary, calZone = '', cities = {}) {
     raw !== calZone
   )
     a.callZ = raw;
-  if (floating && personal && homeStamp && !a.callZ) a.wall = true;
+  if (floating && personal) a.wall = true;
   if (guess && !floating) a.zoneGuess = true;
   if (zone) {
     // Arrival zone: the event's own end zone if Google has one, otherwise the destination in a flight title.
     let arr = null;
-    if (!floating) {
+    // A personal entry's end zone is the same stamp as its start (often just the phone's), not a destination.
+    if (!floating && !personal) {
       const ez = e.end?.timeZone,
         fromTitle = arrivalPlace(e.summary, cities);
       if (ez && validZone(ez) && ez !== zone && ez !== calZone && !/^(UTC|GMT|Etc\/.*)$/.test(ez))

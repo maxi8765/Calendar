@@ -22,12 +22,14 @@ items=[
  ev('nw','Meet at Northgate (proposed)','2026-12-21T09:00:00+10:00','2026-12-21T10:30:00+10:00','Australia/Brisbane'),
  ev('gym','Gym','2026-12-19T07:00:00+10:00','2026-12-19T08:00:00+10:00','Australia/Brisbane'),
  ev('night','Overnight bus','2026-12-19T22:00:00+10:00','2026-12-20T06:00:00+10:00','Australia/Brisbane',location='Brisbane'),
+ ev('dent','Dentist','2026-12-22T10:00:00-03:00','2026-12-22T11:00:00-03:00','America/Santiago',location='Brisbane'),
+ ev('coffee','Coffee with Nic','2026-12-20T10:00:00-03:00','2026-12-20T11:00:00-03:00','America/Santiago'),
  ev('bday',"Margie's birthday",'2026-12-21','2026-12-22'),
  ev('rem','Pay rego','2026-12-18T09:00:00+10:00','2026-12-18T09:00:00+10:00','Australia/Brisbane'),
  ev('dec','Board call','2026-12-18T15:00:00+10:00','2026-12-18T16:00:00+10:00','Australia/Brisbane',location='Brisbane',attendees=[{'self':True,'responseStatus':'declined'}],organizer={'email':'x@y'}),
  ev('inv','Workshop (invite)','2026-12-18T10:00:00+11:00','2026-12-18T12:00:00+11:00','Australia/Sydney',location='Room 4',organizer={'email':'phil@onetime.sport','displayName':'Phil'},creator={'email':'phil@onetime.sport'}),
 ]
-days=['2026-12-13','2026-12-14','2026-12-15','2026-12-16','2026-12-17','2026-12-18','2026-12-19','2026-12-20','2026-12-21']
+days=['2026-12-13','2026-12-14','2026-12-15','2026-12-16','2026-12-17','2026-12-18','2026-12-19','2026-12-20','2026-12-21','2026-12-22']
 async def main():
   async with async_playwright() as p:
     b=await p.chromium.launch(executable_path=CHROME)
@@ -53,6 +55,8 @@ async def main():
     checks={'snorkel 08:00 on 14th':'Snorkel trip | 08:00' in j('2026-12-14'),'dinner 19:00 on 13th':'Dinner at Casa Opuntia | 19:00' in j('2026-12-13'),
       'call keeps agreed moment':'Call with Ramesh | 19:00' in j('2026-12-13'),'no check-in on check-out day':'Check-in' not in j('2026-12-15'),
       'no ? inside hotel stay':'?' not in j('2026-12-13')+j('2026-12-14'),'Northgate 09:00 on 21st':'Meet at Northgate (proposed) | 09:00' in j('2026-12-21'),
+      'typed overseas, place Brisbane: 10:00 Brisbane':'Dentist | 10:00' in j('2026-12-22'),
+      'typed overseas, no place, calendar puts you home: 10:00 Brisbane':'Coffee with Nic | 10:00–11:00 Brisbane' in j('2026-12-20'),
       'flight split at local midnights':'QF28' in j('2026-12-16') and 'QF28' in j('2026-12-17')}
     print(checks);print('PASS' if all(checks.values()) else 'FAIL')
 asyncio.run(main())

@@ -7,7 +7,7 @@ cal={'items':[{'id':'nic','summary':'Ian & Nic','primary':True,'accessRole':'own
 ev={'items':[
  {'id':'h','iCalUID':'h','status':'confirmed','summary':'Breakfast','location':'Quito, Ecuador','start':{'dateTime':'2026-12-10T07:00:00-05:00'},'end':{'dateTime':'2026-12-10T08:00:00-05:00'}},
  {'id':'f','iCalUID':'f','status':'confirmed','summary':'Flight AV1638: Quito to Baltra','location':'UIO','start':{'dateTime':'2026-12-10T09:00:00-05:00','timeZone':'America/Guayaquil'},'end':{'dateTime':'2026-12-10T11:00:00-06:00','timeZone':'Pacific/Galapagos'}},
- {'id':'g','iCalUID':'g','status':'confirmed','summary':'Dive briefing','location':'Red Mangrove dock','start':{'dateTime':'2026-12-11T09:00:00+10:00','timeZone':'Australia/Brisbane'},'end':{'dateTime':'2026-12-11T10:00:00+10:00','timeZone':'Australia/Brisbane'}}]}
+ {'id':'g','iCalUID':'g','status':'confirmed','summary':'Dive briefing','location':'Red Mangrove dock','creator':{'self':True},'organizer':{'self':True},'start':{'dateTime':'2026-12-11T09:00:00+10:00','timeZone':'Australia/Brisbane'},'end':{'dateTime':'2026-12-11T10:00:00+10:00','timeZone':'Australia/Brisbane'}}]}
 async def main():
   async with async_playwright() as p:
     b=await p.chromium.launch(executable_path=CHROME)
