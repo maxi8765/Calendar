@@ -1839,3 +1839,4 @@ details.prompt {
 .search-head { font-size: 12px; font-weight: 600; color: #5f6368; text-transform: uppercase; letter-spacing: 0.04em; margin: 12px 16px 4px; }
 #searchResults .sub { padding: 8px 16px; margin: 0; }
 #searchBox::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+.copyright { margin: 16px 0 0; font-size: 12px; color: #5f6368; text-align: center; }
