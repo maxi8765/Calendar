@@ -801,6 +801,32 @@ window.addEventListener('resize', () => {
   fitHeader();
   fitBlocks();
 });
+// Where and when the app draws an event: its day and clock time, worked out the same way the
+// calendar does, so a search result opens on the day the event is actually shown.
+export function placeOf(e) {
+  if (e.date) return { date: e.date, time: '' };
+  let z = e.z || '';
+  if (e.floating) {
+    if (e.callZ) z = e.callZ;
+    else {
+      const seen = new Set(),
+        all = [...state.events];
+      const hidden = new Set([...(state.hiddenGoogle || []), ...(state.pendingDeletes || []).map(x => x.id)]);
+      for (const w of Object.values(state.cache || {}))
+        for (const x of w.events || [])
+          if (!seen.has(x.id) && !hidden.has(x.id)) {
+            seen.add(x.id);
+            all.push(x);
+          }
+      try {
+        z = whereAt(all, e.start, parts(e.start, e.z && validZone(e.z) ? e.z : 'UTC').date, e.z).z;
+      } catch {}
+    }
+  }
+  if (z && validZone(z)) return { ...parts(e.start, z), z };
+  const s = new Date(e.start + (e.offsetMinutes || 0) * 60000).toISOString();
+  return { date: s.slice(0, 10), time: s.slice(11, 16) };
+}
 export function setFocus(d) {
   if (!d) return;
   rt.focus = d;

@@ -15,7 +15,7 @@ async def main():
     ctx=await b.new_context(viewport={'width':1280,'height':800},timezone_id='Pacific/Galapagos',service_workers='block')
     await ctx.route('**/auth/token',lambda r:r.fulfill(json={'access_token':'AT','expires_in':3000,'email':'ian@x','write':True}))
     await ctx.route('https://www.googleapis.com/**',g);await ctx.route('**cloudflareinsights**',lambda r:r.abort())
-    pg=await ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg=await ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));await pg.add_init_script("sessionStorage.setItem('pc-focus','2026-12-12');localStorage.setItem('pc-tips-done','1')")
     await pg.goto(BASE);await pg.wait_for_timeout(2500)
     r0=await pg.text_content('#range')
     await pg.keyboard.press('j');await pg.wait_for_timeout(300);r1=await pg.text_content('#range')

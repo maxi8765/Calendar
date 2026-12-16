@@ -30,7 +30,7 @@ async def main():
       ctx=await b.new_context(viewport=vp,timezone_id='Pacific/Galapagos',service_workers='block')
       await ctx.route('**/auth/token',lambda r:r.fulfill(json={'access_token':'AT','expires_in':3000,'email':'ian@x','write':True,'tasks':True}))
       await ctx.route('https://www.googleapis.com/**',g);await ctx.route('**cloudflareinsights**',lambda r:r.abort())
-      pg=await ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+      pg=await ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));await pg.add_init_script("localStorage.setItem('pc-tips-done','1')")
       await pg.goto(BASE);await pg.wait_for_timeout(2500)
       print(vp['width'],await pg.eval_on_selector_all('.row.task',"n=>n.map(x=>x.textContent+' ['+x.className+']')"))
       await pg.click('.row.task:has-text("Onetime")');await pg.wait_for_timeout(300)

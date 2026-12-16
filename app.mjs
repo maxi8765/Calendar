@@ -8,6 +8,7 @@ import { openTrip } from './src/itinerary.mjs';
 import { render } from './src/render.mjs';
 import { rt, state } from './src/store.mjs';
 import { openSync } from './src/sync-panel.mjs';
+import { openSearch } from './src/search.mjs';
 $('#helpOpen').onclick = () => $('#help').showModal();
 $('#helpGoogle').onclick = () => {
   $('#help').close();

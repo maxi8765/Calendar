@@ -27,6 +27,10 @@ function steps() {
       text: k('Forward a week, or a day in day view. You can also swipe left.', 'Forward a week, or a day in day view. Key: J.'),
     },
     {
+      target: () => first('#searchOpen'),
+      text: 'Search your events by title, place, notes or people. Tap a result to jump to its day.',
+    },
+    {
       target: () => first('#syncOpen'),
       text: rt.session.connected
         ? 'Google: choose which calendars show, sync now, add a travel itinerary, or disconnect.'

@@ -345,6 +345,34 @@ export async function getAll(path, q = {}) {
 }
 // Fetch one week of events from the chosen calendars.
 // Weeks from first to last (their Mondays), fetched in one go per calendar.
+// Search Google for events matching the words, across your ticked calendars, from two years back onwards.
+export async function searchGoogle(text) {
+  const ids = [...state.selected];
+  if (!text || !ids.length || !rt.session.connected) return [];
+  const from = new Date(Date.now() - 730 * 86400000).toISOString();
+  const q = {
+    q: text,
+    timeMin: from,
+    singleEvents: true,
+    orderBy: 'startTime',
+    maxResults: 100,
+    fields: FIELDS,
+  };
+  const out = new Map();
+  await Promise.all(
+    ids.map(async id => {
+      const c = state.calendars.find(x => x.id === id);
+      const items = await getAll('calendars/' + encodeURIComponent(id) + '/events', q).catch(() => []);
+      for (const e of items) {
+        const row = googleEvent(e, id, c?.primary, c?.tz, cities);
+        if (row && (!out.has(row.id) || c?.primary)) out.set(row.id, row);
+      }
+    }),
+  );
+  return [...out.values()];
+}
+const FIELDS =
+  'nextPageToken,items(id,iCalUID,originalStartTime,start,end,status,extendedProperties/private,attendees(self,responseStatus,email,displayName,organizer,optional,resource),summary,description,location,hangoutLink,conferenceData(entryPoints(entryPointType,uri,label,pin),conferenceSolution/name),organizer(self,email,displayName),creator(self,email,displayName),eventType,guestsCanModify,transparency,htmlLink)';
 export async function fetchRange(first, last, ids) {
   const q = {
     timeMin: add(first, -1) + 'T00:00:00Z',
