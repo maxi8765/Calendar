@@ -769,6 +769,7 @@ export function render() {
   vt.dataset.view = dv ? 'day' : 'week';
   vt.setAttribute('aria-label', dv ? 'Switch to week view' : 'Switch to day view');
   $('#today').dataset.day = String(Number(now().slice(-2)));
+  for (const k of document.querySelectorAll('.ki-today')) k.dataset.day = $('#today').dataset.day;
   $('#prev').setAttribute('aria-label', dv ? 'Previous day' : 'Previous week');
   $('#next').setAttribute('aria-label', dv ? 'Next day' : 'Next week');
   fitHeader();

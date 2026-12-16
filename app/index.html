@@ -27,15 +27,23 @@
 <dialog id="help" autofocus><div class="dialogHead"><h2>Help</h2><button type="button" class="close" aria-label="Close"><img class="control-icon" src="/assets/calendar/icons/close.svg" alt=""></button></div>
 <p>Paper Calendar is for scheduling at a place where you’re not yet, but will be. It shows every event at the local time of the place where it happens, like a paper diary. Video calls and events with no place show on the clock of where you’ll be when they start: the place of your last event or hotel check-in before them, or where your flight lands. Under each date you’ll see which clocks that day is on, and a ? marks an event whose place couldn’t be read.</p>
 <h3 class="key-title">The buttons at the top</h3>
-<div class="key-bar phone-key" aria-hidden="true"><span class="k k-today" data-n="1"><b id="keyDay">13</b></span><span class="k k-view" id="keyView" data-n="2"></span><span class="k k-prev" data-n="3"></span><span class="key-range">Mon, 14 Dec</span><span class="k k-next" data-n="3"></span><span class="k k-sync" data-n="4"></span><span class="k k-add" data-n="5"></span></div>
-<ol class="key-list phone-key">
-<li><b>Today.</b> Jumps back to today.</li>
-<li><b>Day or week.</b> Switches the view. It shows the view you’ll switch to: <span class="k k-day k-inline"></span> means day view, <span class="k k-week k-inline"></span> means week view.</li>
-<li><b>Back and forward</b> a day or a week. You can also swipe the calendar left or right.</li>
-<li><b>Google.</b> Connect your Google Calendar, choose which calendars to show, sync, or add a travel itinerary.</li>
-<li><b>Add an event.</b></li>
-</ol>
-<p class="desk-key">At the top: <b>Today</b>; the arrows go back and forward; the <b>Week / Day</b> menu switches the view; <b>Google Calendar</b> connects and syncs; <b>Create</b> on the left adds an event. Keys: D day, W week, T today, J and K forward and back, C create, ? help.</p>
+<ul class="button-key phone-key">
+<li><span class="ki-set"><span class="ki ki-today"></span></span><span><b>Today.</b> Jumps back to today. The number is today’s date.</span></li>
+<li><span class="ki-set"><span class="ki ki-day"></span><span class="ki ki-week"></span></span><span><b>Day or week.</b> Switches the view. The lines icon switches to day view, the columns icon to week view.</span></li>
+<li><span class="ki-set"><span class="ki ki-prev"></span><span class="ki ki-next"></span></span><span><b>Back and forward</b> a day or a week. You can also swipe the calendar left or right.</span></li>
+<li><span class="ki-set"><span class="ki ki-search"></span></span><span><b>Search</b> your events by title, place, notes or people.</span></li>
+<li><span class="ki-set"><span class="ki ki-sync"></span></span><span><b>Google.</b> Connect your Google Calendar, choose which calendars show, sync now, or add a travel itinerary.</span></li>
+<li><span class="ki-set"><span class="ki ki-add"></span></span><span><b>Add an event.</b></span></li>
+</ul>
+<ul class="button-key desk-key">
+<li><span class="ki-set"><span class="kchip">Today</span></span><span>Jumps back to today.</span></li>
+<li><span class="ki-set"><span class="ki ki-prev"></span><span class="ki ki-next"></span></span><span>Back and forward a week, or a day in day view.</span></li>
+<li><span class="ki-set"><span class="kchip">Week ▾</span></span><span>Switches between week and day view.</span></li>
+<li><span class="ki-set"><span class="ki ki-search"></span></span><span>Search your events by title, place, notes or people.</span></li>
+<li><span class="ki-set"><span class="kchip">Google Calendar</span></span><span>Connect, choose calendars, sync now, or add a travel itinerary.</span></li>
+<li><span class="ki-set"><span class="kchip kchip-create">+ Create</span></span><span>Add an event. It’s on the left.</span></li>
+<li><span class="ki-set"><span class="kchip">D W T J K C ?</span></span><span>Keys: D day, W week, T today, J and K forward and back, C create, ? help.</span></li>
+</ul>
 <h3 class="key-title">On the calendar</h3>
 <ul class="key-list">
 <li>Tap an event to see its details, edit it, or join its video call.</li>
