@@ -1,4 +1,4 @@
-const CACHE='flat-calendar-shell-v111', FILES=['/',
+const CACHE='flat-calendar-shell-v112', FILES=['/',
   '/home-early.js',
   '/home.js','/app/','/style.css','/app.mjs','/src/dom.mjs','/src/store.mjs','/src/places-ui.mjs','/src/render.mjs','/src/event-form.mjs','/src/detail.mjs','/src/google.mjs','/src/gestures.mjs','/src/itinerary.mjs','/src/sync-panel.mjs',
   '/src/search.mjs','/src/tour.mjs','/whitepaper.html','/core.mjs','/airports.mjs','/places.mjs','/itinerary-prompt.txt','/manifest.webmanifest','/icon.svg','/icon-192.png','/icon-512.png',"/assets/fonts/font-5.ttf","/assets/fonts/font-7.ttf","/assets/fonts/font-12.ttf","/assets/calendar/icons/add.svg","/assets/calendar/icons/chevron-back.svg","/assets/calendar/icons/chevron-forward.svg","/assets/calendar/icons/close.svg"];

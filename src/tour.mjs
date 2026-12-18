@@ -33,7 +33,7 @@ function steps() {
     {
       target: () => first('#syncOpen'),
       text: rt.session.connected
-        ? 'Google: choose which calendars show, sync now, add a travel itinerary, or disconnect.'
+        ? 'Google: choose which calendars show, sync now, add a travel itinerary, or sign out of this device.'
         : 'Connect Google here to see your calendars.',
     },
     {

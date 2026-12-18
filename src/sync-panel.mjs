@@ -1,7 +1,7 @@
 // The Google panel: connection status, calendar choices, sync and disconnect.
 import { $, el } from './dom.mjs';
 import { clearGoogle, connectGoogle, syncWeek, tasksNote } from './google.mjs';
-import { persist, rt, state } from './store.mjs';
+import { persist, rt, state, key } from './store.mjs';
 export function showSync() {
   const force = $('#forceSync');
   force.disabled = rt.syncing;
@@ -16,6 +16,7 @@ export function showSync() {
   $('#refresh').disabled = !rt.session.connected || rt.syncing;
   $('#disconnect').disabled =
     !rt.pendingWrite && !rt.session.connected && !state.calendars.length && !Object.keys(state.cache).length;
+  $('#signOut').disabled = $('#disconnect').disabled;
   $('#syncState').textContent =
     rt.syncMessage ||
     (rt.session.connected
@@ -77,6 +78,19 @@ $('#disconnect').onclick = async () => {
     write: false,
   };
   clearGoogle();
+};
+// Sign out of this device: end this browser's sign-in and wipe everything Paper Calendar saved here,
+// so the next person at a shared computer sees nothing. Other devices stay connected.
+$('#signOut').onclick = async () => {
+  if (rt.pendingWrite && !confirm('One Google save is unconfirmed. Signing out will forget that save. Continue?'))
+    return;
+  try {
+    await fetch('/auth/signout', { method: 'POST', credentials: 'same-origin' });
+  } catch {}
+  try {
+    localStorage.removeItem(key);
+  } catch {}
+  location.replace('/app/?signedout=1');
 };
 $('#refresh').onclick = syncWeek;
 $('#forceSync').onclick = async () => {

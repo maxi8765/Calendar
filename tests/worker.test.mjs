@@ -23,3 +23,12 @@ test('a sign-in unused for 60 days is ended', async () => {
   assert.equal(r.status, 401);
   assert.ok(e.ran.some(q => q.startsWith('DELETE FROM sessions WHERE id_hash')));
 });
+test('sign out here ends only this browser, leaving Google linked', async () => {
+  const e = env(Date.now());
+  const r = await worker.fetch(new Request('https://papercalendar.win/auth/signout', { method: 'POST', headers: { Cookie: 'pc_session=abc', 'Sec-Fetch-Site': 'same-origin' } }), e);
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('Set-Cookie'), /pc_session=;.*Max-Age=0/);
+  assert.deepEqual(e.ran, ['DELETE FROM sessions WHERE id_hash = ?']);
+  const x = await worker.fetch(new Request('https://papercalendar.win/auth/signout', { method: 'POST', headers: { Cookie: 'pc_session=abc', 'Sec-Fetch-Site': 'cross-site' } }), env(Date.now()));
+  assert.equal(x.status, 403);
+});

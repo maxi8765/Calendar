@@ -78,7 +78,15 @@ addEventListener('online', () => {
 addEventListener('offline', () => render());
 render();
 (async () => {
-  const back = new URLSearchParams(location.search).get('google');
+  const q = new URLSearchParams(location.search),
+    back = q.get('google');
+  if (q.has('signedout')) {
+    history.replaceState(null, '', location.pathname);
+    rt.syncMessage = 'Signed out of this device. Its saved calendar is cleared; your other devices stay connected.';
+    render();
+    openSync();
+    return;
+  }
   if (back) {
     history.replaceState(null, '', location.pathname);
     if (back !== 'connected')

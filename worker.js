@@ -260,6 +260,13 @@ async function token(req, env, url) {
   return json({ access_token: t.access_token, expires_in: t.expires_in, email: user.email, write, tasks });
 }
 
+// Sign out of this device only: this browser's sign-in ends; other devices and the Google link stay.
+async function signout(req, env, url) {
+  if (req.method !== 'POST' || !sameOrigin(req, url)) return json({ error: 'forbidden' }, 403);
+  const id = cookies(req)[SESSION_COOKIE];
+  if (id) await env.DB.prepare('DELETE FROM sessions WHERE id_hash = ?').bind(await sha256(id)).run();
+  return json({ ok: true }, 200, { 'Set-Cookie': setCookie(SESSION_COOKIE, '', 0) });
+}
 async function logout(req, env, url) {
   if (req.method !== 'POST' || !sameOrigin(req, url)) return json({ error: 'forbidden' }, 403);
   const user = await sessionUser(req, env);
@@ -320,6 +327,7 @@ async function handle(req, env) {
         if (url.pathname === '/auth/callback') return await callback(req, env, url);
         if (url.pathname === '/auth/token') return await token(req, env, url);
         if (url.pathname === '/auth/logout') return await logout(req, env, url);
+        if (url.pathname === '/auth/signout') return await signout(req, env, url);
       } catch (e) {
         return json({ error: 'server_error' }, 500);
       }
