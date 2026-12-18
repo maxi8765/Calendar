@@ -18,10 +18,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg">
 <link rel="apple-touch-icon" href="/icon-192.png">
-<script>
-// The installed app opens straight into the calendar, even from an older install that started here.
-if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) location.replace('/app/');
-</script>
+<script src="/home-early.js"></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -209,26 +206,7 @@ footer a { color: #1f1f1f; }
   © 2026 Ian Maxwell · <a href="mailto:maxwell.comms@gmail.com">maxwell.comms@gmail.com</a> · <a href="#privacy-policy">Privacy policy</a> · <a href="/app/">Open the app</a>
 </footer>
 </div>
-<script>
-let prompt = null;
-addEventListener('beforeinstallprompt', e => {
-  e.preventDefault();
-  prompt = e;
-  document.getElementById('install').hidden = false;
-  document.getElementById('installNote').textContent = 'Free, and works with Google Calendar.';
-});
-document.getElementById('install').onclick = async () => {
-  if (!prompt) return;
-  prompt.prompt();
-  await prompt.userChoice;
-  prompt = null;
-  document.getElementById('install').hidden = true;
-};
-// A link to the privacy policy opens it.
-function openPolicy() { if (location.hash === '#privacy-policy' || location.hash === '#privacy') document.getElementById('privacy-policy').open = true; }
-addEventListener('hashchange', openPolicy); openPolicy();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
-</script>
+<script src="/home.js"></script>
 <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "318589241fe44265bc02ce779039217b"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

@@ -17,6 +17,7 @@ const WRITE_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 const SESSION_COOKIE = 'pc_session';
 const FLOW_COOKIE = 'pc_oauth';
 const SESSION_DAYS = 400;
+const IDLE_DAYS = 60;
 
 const enc = new TextEncoder(),
   dec = new TextDecoder();
@@ -93,6 +94,11 @@ async function sessionUser(req, env) {
   )
     .bind(hash)
     .first();
+  // A sign-in left unused for 60 days ends, so a lost or copied cookie doesn't work forever.
+  if (row && Date.now() - row.seen > IDLE_DAYS * 86400000) {
+    await env.DB.prepare('DELETE FROM sessions WHERE id_hash = ?').bind(hash).run();
+    return null;
+  }
   if (row && Date.now() - row.seen > 600000)
     await env.DB.prepare('UPDATE sessions SET last_seen = ? WHERE id_hash = ?').bind(Date.now(), hash).run();
   return row || null;
@@ -273,8 +279,39 @@ async function logout(req, env, url) {
   return json({ ok: true }, 200, { 'Set-Cookie': setCookie(SESSION_COOKIE, '', 0) });
 }
 
+// Every page and response: only this site's scripts (and Cloudflare's analytics) may run, data may only
+// go to this site and Google's APIs, no other site may frame the app, and nothing leaks in referrers.
+const SECURITY = {
+  'Content-Security-Policy': [
+    "default-src 'self'",
+    "script-src 'self' https://static.cloudflareinsights.com",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "connect-src 'self' https://www.googleapis.com https://tasks.googleapis.com https://cloudflareinsights.com",
+    "frame-ancestors 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "object-src 'none'",
+  ].join('; '),
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'geolocation=(), camera=(), microphone=()',
+};
+function secure(res) {
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY)) out.headers.set(k, v);
+  return out;
+}
+
 export default {
   async fetch(req, env) {
+    return secure(await handle(req, env));
+  },
+};
+async function handle(req, env) {
+  {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/auth/')) {
       if (!env.GOOGLE_CLIENT_SECRET) return json({ error: 'not_configured' }, 503);
@@ -289,5 +326,5 @@ export default {
       return json({ error: 'not_found' }, 404);
     }
     return env.ASSETS.fetch(req);
-  },
-};
+  }
+}

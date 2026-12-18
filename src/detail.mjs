@@ -152,6 +152,8 @@ export function detail(e, d) {
     const box = $('#detailJoin'),
       j = e.join || {},
       link = (href, text) => {
+        // An invitation can come from anyone, so only web, phone and SIP addresses become links.
+        if (!/^(https:|tel:|sip:)/i.test(String(href || ''))) return el('span', 'join-link', text);
         const l = el('a', 'join-link', text);
         l.href = href;
         if (/^https:/i.test(href)) {
